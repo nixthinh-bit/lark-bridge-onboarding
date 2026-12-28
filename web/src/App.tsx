@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { apiGet } from "@/lib/api";
+import logo from "@/assets/lark-logo.png";
 import { LANGS, offerLang, pickLang, useLang, useMessages, type Lang } from "@/lib/i18n";
 import type { OnboardState, Status } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,8 +34,8 @@ export function App() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  if (error) return <Shell><p className="text-destructive text-sm">{m.loadFailed(error)}</p></Shell>;
-  if (!onboard) return <Shell><p className="text-muted-foreground text-sm">{m.loading}</p></Shell>;
+  if (error) return <Shell><Card><CardContent className="pt-6 text-sm text-destructive">{m.loadFailed(error)}</CardContent></Card></Shell>;
+  if (!onboard) return <Shell><p className="text-sm text-on-bg-muted">{m.loading}</p></Shell>;
 
   if (!onboard.hasConfig) {
     return (
@@ -58,7 +59,7 @@ export function App() {
         <>
           <ProfilesView onOpen={setSelected} />
           {status && (
-            <p className="mt-6 text-xs text-muted-foreground">
+            <p className="mt-8 text-center text-xs text-on-bg-muted">
               {m.footer(status.version, status.online)}
             </p>
           )}
@@ -73,15 +74,19 @@ function Shell({ children }: { children: ReactNode }) {
   const m = useMessages();
   const lang = useLang();
   return (
-    <div className="mx-auto max-w-3xl p-6">
-      <div className="mb-4 flex justify-end">
+    <div className="mx-auto max-w-3xl px-5 pb-12 pt-5">
+      <header className="mb-8 flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-lg font-extrabold">
+          <img src={logo} alt="" className="size-7 rounded-lg bg-white p-1" />
+          <span>Lark <b className="text-[#ffd7bd]">Bridge</b></span>
+        </span>
         <Select value={lang} onValueChange={(v) => pickLang(v as Lang)}>
-          <SelectTrigger className="h-8 w-[130px]" aria-label={m.language}><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-9 w-[140px] rounded-full border-white/30 bg-white/15 text-white" aria-label={m.language}><SelectValue /></SelectTrigger>
           <SelectContent>
             {LANGS.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
           </SelectContent>
         </Select>
-      </div>
+      </header>
       {children}
     </div>
   );

@@ -80,12 +80,12 @@ export function ProfileDetail({ profile, onBack }: { profile: string; onBack: ()
   const running = info?.running ?? bots.length > 0;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={onBack} aria-label={m.back}>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" size="icon" onClick={onBack} aria-label={m.back}>
           <ArrowLeft />
         </Button>
-        <h1 className="text-2xl font-semibold">{profile}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">{bots[0]?.botName ?? info?.botName ?? profile}</h1>
         {info && <Badge variant="secondary">{info.agentKind}</Badge>}
         {running ? <Badge variant="success">{m.online}</Badge> : <Badge variant="outline">{m.offline}</Badge>}
       </div>
@@ -106,7 +106,7 @@ export function ProfileDetail({ profile, onBack }: { profile: string; onBack: ()
           ) : (
             <div className="space-y-2">
               {bots.map((b) => (
-                <div key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm">
+                <div key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-muted px-4 py-3 text-sm">
                   <div>
                   <span className="font-medium">{b.botName ?? m.connecting}</span>
                   <span className="text-muted-foreground"> · {m.runningFor(uptime(b.uptimeMs))}</span>

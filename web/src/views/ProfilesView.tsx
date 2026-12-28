@@ -5,6 +5,9 @@ import { useMessages } from "@/lib/i18n";
 import type { ProfileInfo } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Hero } from "@/components/Hero";
+import { tilt } from "@/components/tilt";
 import {
   Dialog,
   DialogContent,
@@ -66,19 +69,15 @@ export function ProfilesView({ onOpen }: { onOpen: (profile: string) => void }) 
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{m.listTitle}</h1>
-          <p className="text-sm text-muted-foreground">{m.listHint}</p>
-        </div>
-        <Button onClick={() => setCreating(true)}>{m.newBot}</Button>
-      </div>
-      {error && <p className="text-destructive text-sm">{m.loadFailed(error)}</p>}
+    <div className="space-y-5">
+      <Hero title={m.listTitle} hint={m.listHint}>
+        <Button size="lg" onClick={() => setCreating(true)}>{m.newBot}</Button>
+      </Hero>
+      {error && <Card><CardContent className="pt-6 text-sm text-destructive">{m.loadFailed(error)}</CardContent></Card>}
 
-      <div className="space-y-2">
+      <div className="space-y-6">
         {profiles?.length === 0 && (
-          <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+          <p className="block-3d rounded-[28px] bg-card p-8 text-center text-sm text-muted-foreground">
             {m.listEmpty}
           </p>
         )}
@@ -86,11 +85,12 @@ export function ProfilesView({ onOpen }: { onOpen: (profile: string) => void }) 
           <button
             key={p.name}
             onClick={() => onOpen(p.name)}
-            className="flex w-full items-center gap-3 rounded-lg border p-4 text-left transition-colors hover:bg-accent"
+            {...tilt(5)}
+            className="tilt block-3d flex w-full cursor-pointer items-center gap-3 rounded-[28px] bg-card p-5 text-left text-card-foreground"
           >
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="font-medium">{p.botName ?? p.name}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-lg font-bold">{p.botName ?? p.name}</span>
                 {p.botName && p.botName !== p.name && (
                   <span className="text-sm text-muted-foreground">{p.name}</span>
                 )}

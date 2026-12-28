@@ -63,8 +63,8 @@ export function ConfigView({ profile }: { profile: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
-  if (error) return <p className="text-destructive text-sm">{m.loadFailed(error)}</p>;
-  if (!cfg) return <p className="text-muted-foreground text-sm">{m.loading}</p>;
+  if (error) return <p className="block-3d rounded-[28px] bg-card p-6 text-sm text-destructive">{m.loadFailed(error)}</p>;
+  if (!cfg) return <p className="text-sm text-on-bg-muted">{m.loading}</p>;
 
   const set = <K extends keyof ConfigData>(k: K, v: ConfigData[K]) =>
     setCfg({ ...cfg, [k]: v });
@@ -122,7 +122,7 @@ export function ConfigView({ profile }: { profile: string }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle>{m.modeTitle}</CardTitle>
@@ -217,7 +217,7 @@ export function ConfigView({ profile }: { profile: string }) {
         </CardContent>
       </Card>
 
-      <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-background/90 py-3 backdrop-blur">
+      <div className="sticky bottom-3 z-10 ml-auto flex w-fit gap-3 rounded-full bg-[#0b1a52]/80 px-4 pb-4 pt-3 shadow-xl backdrop-blur">
         <Button variant="outline" onClick={() => load()} disabled={saving}>{m.reload}</Button>
         <Button onClick={save} disabled={saving}>{saving ? m.saving : m.save}</Button>
       </div>
@@ -290,7 +290,7 @@ function AllowedChats({
   return (
     <div className="space-y-2">
       <Label>{m.groups} ({ids.length})</Label>
-      <div className="divide-y rounded-md border">
+      <div className="divide-y rounded-2xl border">
         {ids.length === 0 && <p className="px-3 py-2 text-xs text-muted-foreground">{m.none}</p>}
         {ids.map((id) => {
           const override = chatRequireMention[id];
@@ -397,7 +397,7 @@ function BotChatsPane({ profile, open, added, onPick }: {
         <p className="text-sm text-muted-foreground">{m.botGroupsEmpty}</p>
       )}
       {chats && chats.length > 0 && (
-        <div className="max-h-[46vh] divide-y overflow-y-auto rounded-md border">
+        <div className="max-h-[46vh] divide-y overflow-y-auto rounded-2xl border">
           {chats.map((c) => (
             <div key={c.id} className="flex items-center gap-2 px-3 py-2">
               <div className="min-w-0 flex-1">
@@ -594,7 +594,7 @@ function MyChatsPane({ profile, open, added, onPick }: {
         <p className="text-sm text-muted-foreground">{query.trim() ? m.searchEmpty : m.mineEmpty}</p>
       )}
       {chats && chats.length > 0 && (
-        <div className="max-h-[46vh] divide-y overflow-y-auto rounded-md border">
+        <div className="max-h-[46vh] divide-y overflow-y-auto rounded-2xl border">
           {chats.map((c) => (
             <div key={c.id} className="flex items-center gap-2 px-3 py-2">
               <div className="min-w-0 flex-1">
@@ -634,7 +634,7 @@ function AccessList({ label, hint, placeholder, ids, onAdd, onRemove }: {
   return (
     <div className="space-y-2">
       <Label>{label} ({ids.length})</Label>
-      <div className="rounded-md border divide-y">
+      <div className="rounded-2xl border divide-y">
         {ids.length === 0 && <p className="px-3 py-2 text-xs text-muted-foreground">{m.none}</p>}
         {ids.map((id) => (
           <div key={id} className="flex items-center gap-2 px-3 py-2">
