@@ -116,7 +116,9 @@ Lark creates the bot for you. If you are asked to choose between Lark and Feishu
 
 ### Step 5. Message the bot
 
-When you see **Done!**, open Lark, find the bot by name and say *"hello"*. On a Mac you can now close the window; the bot runs in the background and comes back when you sign in to the computer. On Windows, keep one Ubuntu window open (minimized is fine).
+At the end, the window shows the **bot's name** and a link. Open the link to go straight to the chat (on a Mac it opens by itself) and say *"hello"*. On your phone, type the bot's name into Lark search. The bot doesn't message you first.
+
+On a Mac you can now close the window; the bot runs in the background and comes back when you sign in to the computer. On Windows, keep one Ubuntu window open (minimized is fine).
 
 ### 🔒 Before you share the bot
 
@@ -146,6 +148,7 @@ When you see **Done!**, open Lark, find the bot by name and say *"hello"*. On a 
 
 | You see | Do this |
 |---------|---------|
+| You can't find the bot in Lark | Paste the install command again; it ends with the bot's name and a chat link. If it says this computer already has a bot, but from another Lark account, type `m` to create a new one |
 | The bot doesn't answer | Check that the computer is on, awake and online. Then paste the install command again |
 | The bot stops when the Mac sleeps | System Settings → Battery → Options → turn on *Prevent automatic sleeping on power adapter when the display is off*. Closing the lid still puts it to sleep |
 | The bot stops after closing Ubuntu on Windows | Keep one Ubuntu window open |

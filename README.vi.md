@@ -116,7 +116,9 @@ Lark tự tạo bot cho bạn. Nếu được hỏi chọn Lark hay Feishu, ch�
 
 ### Bước 5. Nhắn tin cho bot
 
-Thấy chữ **Xong!** thì mở Lark, tìm tên bot và nhắn *"xin chào"*. Trên Mac, bạn đóng cửa sổ được rồi: bot chạy nền và tự bật lại khi bạn đăng nhập vào máy. Trên Windows, hãy để mở một cửa sổ Ubuntu (thu nhỏ cũng được).
+Cài xong, cửa sổ hiện **tên bot** và một đường link. Mở link đó để vào thẳng khung chat (trên Mac link tự mở), rồi nhắn *"xin chào"*. Trên điện thoại, gõ tên bot vào ô tìm kiếm của Lark. Bot không tự nhắn cho bạn trước.
+
+Trên Mac, bạn đóng cửa sổ được rồi: bot chạy nền và tự bật lại khi bạn đăng nhập vào máy. Trên Windows, hãy để mở một cửa sổ Ubuntu (thu nhỏ cũng được).
 
 ### 🔒 Trước khi cho người khác dùng bot
 
@@ -146,6 +148,7 @@ Thấy chữ **Xong!** thì mở Lark, tìm tên bot và nhắn *"xin chào"*. T
 
 | Bạn thấy | Hãy làm |
 |----------|---------|
+| Không thấy bot trong Lark | Dán lại lệnh cài, cuối cùng sẽ hiện tên bot và link mở chat. Nếu máy báo đã có bot từ trước mà bot đó thuộc tài khoản Lark khác, gõ `m` để tạo bot mới |
 | Bot không trả lời | Kiểm tra máy tính đang bật, không ngủ và có mạng. Sau đó dán lại lệnh cài |
 | Bot ngừng khi máy Mac ngủ | System Settings → Battery → Options → bật *Prevent automatic sleeping on power adapter when the display is off*. Gập nắp thì máy vẫn ngủ |
 | Bot ngừng sau khi đóng Ubuntu trên Windows | Để mở một cửa sổ Ubuntu |

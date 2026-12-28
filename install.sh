@@ -35,7 +35,8 @@ NODE_MIN_MINOR=12
 NODE_DIST="https://nodejs.org/dist/latest-v24.x"
 LOCAL_BIN="$HOME/.local/bin"
 NODE_HOME="$HOME/.local/share/lark-bridge/node"
-CONFIG_FILE="${LARK_CHANNEL_HOME:-$HOME/.lark-channel}/config.json"
+STATE_DIR="${LARK_CHANNEL_HOME:-$HOME/.lark-channel}"
+CONFIG_FILE="$STATE_DIR/config.json"
 
 # ---------------------------------------------------------------- presentation
 
@@ -184,12 +185,28 @@ choose_npm_prefix() {
 
 claude_logged_in() { claude auth status >/dev/null 2>&1 </dev/null; }
 
+# The current bot as "profile<TAB>app id<TAB>tenant<TAB>name". The name is only
+# known while the bot is online, so an empty name means "not connected".
+current_bot() {
+  node -e '
+    const fs = require("fs"), dir = process.argv[1];
+    const read = (f) => { try { return fs.readFileSync(dir + "/" + f, "utf8"); } catch { return ""; } };
+    const cfg = JSON.parse(read("config.json") || "{}");
+    const profile = read("active-profile").trim() || cfg.activeProfile || "claude";
+    const app = (((cfg.profiles || {})[profile] || {}).accounts || cfg.accounts || {}).app || {};
+    const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    const live = (JSON.parse(read("registry/processes.json") || "{}").entries || [])
+      .find((e) => e.appId === app.id && e.botName && alive(e.pid));
+    console.log([profile, app.id || "", app.tenant || "lark", live ? live.botName : ""].join("\t"));
+  ' "$STATE_DIR" 2>/dev/null </dev/null || true
+}
+
 # ------------------------------------------------------------------------ main
 
 # Everything runs from a function so that a half-finished download of this
 # script does nothing at all.
 main() {
-  local paths_added start_args
+  local paths_added start_args profile app_id tenant bot_name reply chat_url try
 
   export PATH="$LOCAL_BIN:$PATH"
   paths_added="$LOCAL_BIN"
@@ -284,13 +301,33 @@ main() {
   start_args="--lang $LANG_SEL start"
   if [ -f "$CONFIG_FILE" ]; then
     step "$(m '3/4  Kết nối Lark' '3/4  Connect Lark')"
-    ok "$(m 'Đã kết nối từ trước, không cần quét lại' 'Already connected, no need to scan again')"
-  else
+    IFS=$'\t' read -r profile app_id tenant bot_name <<<"$(current_bot)" || true
+    ok "$(m 'Máy này đã có bot từ trước:' 'This computer already has a bot:') ${bot_name:-$app_id}"
+    info "$(m 'Nhấn Enter để dùng tiếp bot này.' 'Press Enter to keep using it.')"
+    info "$(m 'Bot đó thuộc tài khoản Lark khác? Gõ m rồi nhấn Enter để tạo bot mới.' 'Does it belong to another Lark account? Type m and press Enter to create a new bot.')"
+    printf '    > '
+    reply=''
+    with_tty read -r reply || true
+    case "$reply" in
+      [mM]*)
+        # The old bot's settings are archived under ~/.lark-channel, not deleted.
+        "$BIN" --lang "$LANG_SEL" unregister --profile "$profile" >/dev/null 2>&1 </dev/null || true
+        for try in 1 2 3 4 5; do
+          "$BIN" --lang "$LANG_SEL" profile remove "$profile" >/dev/null 2>&1 </dev/null && break
+          [ "$try" -lt 5 ] || die "$(m 'Bot cũ vẫn đang chạy ở một cửa sổ khác. Đóng cửa sổ đó lại.' 'The old bot is still running in another window. Close that window.')"
+          sleep 1
+        done
+        start_args="$start_args --profile $profile --agent claude"
+        ;;
+      *) profile='' ;;
+    esac
+  fi
+  if [ ! -f "$CONFIG_FILE" ] || [ -n "${profile:-}" ]; then
     # Naming the agent skips the "Claude or Codex?" question. Only on a first
     # run: an existing profile may be Codex, and naming Claude would be an error.
-    start_args="$start_args --agent claude"
+    [ -n "${profile:-}" ] || start_args="$start_args --agent claude"
     [ -z "${LARK_BRIDGE_TENANT:-}" ] || start_args="$start_args --tenant $LARK_BRIDGE_TENANT"
-    step "$(m '3/4  Kết nối Lark: quét mã QR' '3/4  Connect Lark: scan the QR code')"
+    [ -n "${profile:-}" ] || step "$(m '3/4  Kết nối Lark: quét mã QR' '3/4  Connect Lark: scan the QR code')"
     info "$(m 'Mở app Lark trên điện thoại, quét mã sắp hiện ra, rồi bấm đồng ý.' 'Open Lark on your phone, scan the code that appears, and approve.')"
     info "$(m 'Không có điện thoại? Mở đường link in ngay dưới mã.' 'No phone nearby? Open the link printed under the code.')"
     info "$(m 'Quét xong, bot chạy trên máy này bằng quyền của bạn. Mặc định chỉ bạn dùng được.' 'After that the bot runs on this computer with your access. By default only you can use it.')"
@@ -303,19 +340,25 @@ main() {
     # systemd). The bot still works for as long as this window is open.
     step "$(m '4/4  Bật bot' '4/4  Start the bot')"
     warn "$(m 'Máy này không chạy nền được, nên bot sẽ chạy ngay trong cửa sổ này.' 'This computer cannot run it in the background, so the bot runs in this window.')"
-    info "$(m 'Giữ cửa sổ mở. Mở Lark, tìm tên bot và nhắn "xin chào".' 'Keep the window open. In Lark, find the bot by name and say "hello".')"
+    info "$(m 'Giữ cửa sổ mở. Mở Lark, gõ tên bot vào ô tìm kiếm và nhắn "xin chào".' 'Keep the window open. Search Lark for the bot name and say "hello".')"
     with_tty "$BIN" --lang "$LANG_SEL" run
     return
   fi
 
   step "$(m '4/4  Bật bot' '4/4  Start the bot')"
-  # `ps` prints "Name (cli_…)" only once the bot is really online.
-  if ! "$BIN" ps 2>/dev/null </dev/null | grep -q '(cli_'; then
+  IFS=$'\t' read -r profile app_id tenant bot_name <<<"$(current_bot)" || true
+  if [ -z "${bot_name:-}" ]; then
     die "$(m 'Bot đã bật nhưng chưa nối được tới Lark. Kiểm tra mạng.' 'The bot started but has not reached Lark. Check your connection.')"
   fi
   ok "$(m 'Bot đang chạy nền' 'The bot is running in the background')"
 
-  printf '\n%s%s%s\n' "$B" "$(m 'Xong! Mở Lark, tìm tên bot và nhắn "xin chào".' 'Done! In Lark, find the bot by name and say "hello".')" "$R"
+  # A new bot does not announce itself in Lark, so take people straight to it.
+  if [ "$tenant" = feishu ]; then chat_url="https://applink.feishu.cn"; else chat_url="https://applink.larksuite.com"; fi
+  chat_url="$chat_url/client/bot/open?appId=$app_id"
+  printf '\n%s%s %s%s\n' "$B" "$(m 'Xong! Tên bot của bạn:' 'Done! Your bot is called:')" "$bot_name" "$R"
+  printf '   %s\n   %s\n' "$(m 'Mở khung chat với bot bằng đường link này, rồi nhắn "xin chào":' 'Open the chat with this link, then say "hello":')" "$chat_url"
+  printf '   %s\n' "$(m 'Trên điện thoại: gõ tên bot vào ô tìm kiếm của Lark.' 'On your phone: type the bot name into Lark search.')"
+  if [ "$(uname -s)" = Darwin ]; then open "$chat_url" >/dev/null 2>&1 || true; fi
   printf '\n%s⚠  %s%s\n' "$YELLOW" "$(m 'Bot chỉ trả lời khi máy tính này đang bật và không ngủ.' 'The bot only answers while this computer is on and awake.')" "$R"
   if is_wsl; then
     printf '   %s\n' "$(m 'Trên Windows, hãy để mở ít nhất một cửa sổ Ubuntu (thu nhỏ cũng được).' 'On Windows, keep at least one Ubuntu window open (minimized is fine).')"
