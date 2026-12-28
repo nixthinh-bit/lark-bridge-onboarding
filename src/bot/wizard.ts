@@ -12,7 +12,7 @@ import { t } from '../i18n';
  * Feishu console page they cannot sign in to. This fork therefore picks the
  * host up front, and defaults to Lark.
  */
-const AUTH_DOMAIN: Record<TenantBrand, string> = {
+export const AUTH_DOMAIN: Record<TenantBrand, string> = {
   lark: 'accounts.larksuite.com',
   feishu: 'accounts.feishu.cn',
 };

@@ -32,6 +32,9 @@ export interface ConfigFormOpts {
   allowedChats: string[];
   admins: string[];
   knownChats: KnownChat[];
+  /** URL of the running local web console (supervisor `--web-ui` mode). Shown
+   * at the top of the card when present; omitted when no console is running. */
+  consoleUrl?: string;
 }
 
 function collapsedAccessPanel(title: string, elements: object[]): object {
@@ -127,6 +130,14 @@ export function configFormCard(opts: ConfigFormOpts): object {
           content:
             `${m.title}\n\n${m.intro}`,
         },
+        ...(opts.consoleUrl
+          ? [
+              {
+                tag: 'markdown',
+                content: t().webUi.cardNote(opts.consoleUrl),
+              },
+            ]
+          : []),
         { tag: 'hr' },
         {
           tag: 'form',

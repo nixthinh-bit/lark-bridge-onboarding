@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* The Lark VN library's "3D" theme: blue stage, white blocks with depth. */
+  --radius: 0.875rem;
+  --background: #ffffff;
+  --foreground: #0c1b52;
+  --card: #ffffff;
+  --card-foreground: #0c1b52;
+  --popover: #ffffff;
+  --popover-foreground: #0c1b52;
+  --primary: #1d54e0;
+  --primary-foreground: #ffffff;
+  --secondary: #eaf0ff;
+  --secondary-foreground: #1d54e0;
+  --muted: #f3f6fc;
+  --muted-foreground: #5b6273;
+  --accent: #eaf0ff;
+  --accent-foreground: #0c1b52;
+  --destructive: #c4362d;
+  --border: #e3e8f4;
+  --input: #cfd8ec;
+  --ring: #3370ff;
+  --success: #12845a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ink: #0c1b52;
+  --color-on-bg-muted: #dbe5ff;
+  --color-success: var(--success);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    background-color: #173b9e;
+  }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(800px 500px at 15% 0, #4d82f5, transparent 65%),
+      linear-gradient(180deg, #2756d6 0, #1f4cc4 45%, #173b9e 100%) fixed;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  /* A pressable block: it stands on a ledge and sinks when clicked. */
+  .ledge {
+    --ledge: #aebfee;
+    box-shadow: 0 5px 0 var(--ledge), 0 14px 18px -10px rgb(0 10 80 / 0.55);
+    transition: transform 0.12s, box-shadow 0.12s, background-color 0.12s;
+  }
+  .ledge:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 var(--ledge);
+  }
+  .block-3d {
+    box-shadow: 0 10px 0 #9db3ee, 0 34px 36px -20px rgb(0 10 80 / 0.7);
+  }
+  .tilt {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 0.18s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt {
+    transform: none;
+    transition: none;
+  }
+}

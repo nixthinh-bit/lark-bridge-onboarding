@@ -100,6 +100,16 @@ lark-channel-bridge unregister [--profile <name>]
 
 daemon 日志在 `~/.lark-channel/profiles/<profile>/logs/daemon/`。
 
+### 网页控制台
+
+```bash
+lark-channel-bridge ui
+```
+
+该命令会在浏览器里打开本机控制台；控制台没在运行时会先在后台启动。它由一个整机共用的服务承载（等同 `start --web-ui`），所有 bot 都跑在同一个进程里；当前 bot 会从自己的 profile 服务迁移过来。想退回原来的方式，先 `unregister --web-ui`，再 `start --profile <name>`。
+
+页面只监听 `127.0.0.1`，地址里带有访问 token，请勿外传。
+
 ### 多 profile：分别运行 Claude 和 Codex
 
 默认情况下，bridge 使用当前激活的 profile；可以通过 `profile use <name>` 切换。每个 profile 会维护独立的应用凭据、会话、工作目录和日志。只有在需要同时连接多个 PersonalAgent 应用，或分别运行 Claude 和 Codex 时，才需要创建多个 profile：
@@ -123,6 +133,7 @@ lark-channel-bridge status --profile codex
 ```text
 lark-channel-bridge run [--profile <name>] [--agent claude|codex] [--workspace <path>] [-c <config>]
 lark-channel-bridge migrate [--profile <name>] [--agent claude|codex]
+lark-channel-bridge ui [--print]
 lark-channel-bridge ps
 lark-channel-bridge kill <id|#>
 lark-channel-bridge --help

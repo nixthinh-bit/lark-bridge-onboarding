@@ -434,6 +434,52 @@ export interface Messages {
     killUsage: string;
     killNotFound: (target: string) => string;
   };
+  /** The local web page (`ui` command) and the process that serves it. */
+  webUi: {
+    killManaged: (id: string, pid: number, platform: string, stop: string, restart: string) => string;
+    notRunning: string;
+    autostartOff: string;
+    stopped: string;
+    running: string;
+    onlineBots: (names: string) => string;
+    oldNotStopped: string;
+    openHint: string;
+    switching: string;
+    foregroundHint: string;
+    profileOnline: (name: string) => string;
+    profileFailed: (name: string, reason: string) => string;
+    alreadyRunning: (url: string) => string;
+    alreadyRunningElsewhere: string;
+    address: (url: string) => string;
+    opening: (url: string) => string;
+    notReady: (log: string) => string;
+    cardNote: (url: string) => string;
+    forwardFetchFailed: string;
+    incompleteConfig: (name: string) => string;
+    appInUse: (name: string) => string;
+    runningElsewhere: string;
+    profileNotRunning: (name: string) => string;
+    saveFailed: (reason: string) => string;
+    authNotFinished: string;
+    authStartFailed: (reason: string) => string;
+    needAddMemberScope: string;
+    noApp: string;
+    credentialsRequired: string;
+    credentialsInvalid: (reason: string | undefined) => string;
+    badName: (name: string) => string;
+    nameTaken: (name: string) => string;
+    qrFailed: (reason: string | undefined) => string;
+    qrNotScanned: string;
+    qrExpired: string;
+    unnamedChat: string;
+    listChatsFailed: string;
+    searchChatsFailed: string;
+    addBotFailed: string;
+    addBotRejected: string;
+    addBotPending: string;
+    commandTimeout: string;
+    exitCode: (code: number | null) => string;
+  };
   preflight: {
     errorCode: (code: string) => string;
     notFoundTitle: (agent: string) => string;
@@ -907,6 +953,52 @@ export const zh: Messages = {
     ago: (value, unit) => `${value}${unit} 前`,
     killUsage: '用法: lark-channel-bridge kill <bot id 或序号>',
     killNotFound: (target) => `✗ 没找到匹配的 bot:${target}\n  用 \`lark-channel-bridge ps\` 看可选目标。`,
+  },
+  webUi: {
+    killManaged: (id, pid, platform, stop, restart) =>
+      `✗ bot ${id} (pid ${pid}) 由 ${platform} 托管,SIGTERM 之后会被服务管理器立刻重启。\n  要停掉它:  ${stop}\n  只是想重启: ${restart}`,
+    notRunning: '控制台当前没在后台运行。\n  通过 `lark-channel-bridge ui` 启动',
+    autostartOff: '  已关闭开机自启。',
+    stopped: '✓ 控制台及其托管的 bot 已停止运行\n  通过 `lark-channel-bridge ui` 可再次启动',
+    running: '✓ 控制台正在后台运行',
+    onlineBots: (names) => `  在线 bot: ${names}`,
+    oldNotStopped: '✗ 旧控制台没有完全停止。请稍后重试,或:\n  lark-channel-bridge unregister --web-ui\n  lark-channel-bridge ui',
+    openHint: '  打开控制台: lark-channel-bridge ui',
+    switching: '正在把 bot 转交给控制台托管(设置保持不变)...',
+    foregroundHint: '也可以在当前窗口直接运行(保持窗口打开):\n  lark-channel-bridge run --web-ui',
+    profileOnline: (name) => `✓ bot「${name}」已上线`,
+    profileFailed: (name, reason) => `⚠️ bot「${name}」启动失败,稍后自动重试:${reason}`,
+    alreadyRunning: (url) => `控制台已在运行:${url}`,
+    alreadyRunningElsewhere: '控制台已在另一个进程中运行。',
+    address: (url) => `✓ 控制台:${url}`,
+    opening: (url) => `打开控制台:${url}\n  若浏览器未自动打开,请手动访问上面的地址。`,
+    notReady: (log) => `✗ 控制台未能启动。日志: ${log}`,
+    cardNote: (url) => `🖥️ **Web 控制台**(只能在运行 bot 的电脑上打开)\n[${url}](${url})`,
+    forwardFetchFailed: '这条合并转发的内容没能从飞书拉取到（上游超时/网络抖动，已自动重试仍失败），所以我没收到里面的消息。麻烦稍后重新转发一次。',
+    incompleteConfig: (name) => `profile 配置不完整：${name}`,
+    appInUse: (name) => `该飞书应用已被 profile「${name}」连接，不能重复上线`,
+    runningElsewhere: '该 bot 正在本机的另一个进程中运行。请先关闭它,再从这里启动。',
+    profileNotRunning: (name) => `profile 未在运行：${name}`,
+    saveFailed: (reason) => `保存失败：${reason}`,
+    authNotFinished: '授权尚未完成，请先在浏览器里确认授权后重试',
+    authStartFailed: (reason) => `无法开始授权：${reason || 'lark-cli auth login 未返回验证链接'}`,
+    needAddMemberScope: '拉bot进群需要额外授权（添加群成员）',
+    noApp: 'profile 未配置 app',
+    credentialsRequired: 'appId 和 appSecret 必填',
+    credentialsInvalid: (reason) => `凭据校验失败：${reason ?? '未知原因'}`,
+    badName: (name) => `profile 名称无效：${name}`,
+    nameTaken: (name) => `profile 已存在：${name}，请换个名字`,
+    qrFailed: (reason) => `扫码创建失败${reason ? `：${reason}` : ''}`,
+    qrNotScanned: '尚未完成扫码',
+    qrExpired: '二维码已过期，请重新生成',
+    unnamedChat: '(无名群)',
+    listChatsFailed: '列出群失败',
+    searchChatsFailed: '搜索群失败',
+    addBotFailed: '把 bot 拉进群失败',
+    addBotRejected: '把 bot 拉进群失败：应用对该群不可用，或缺少 im:chat 权限（去开发者后台确认应用可见范围与权限）',
+    addBotPending: '已发送，等待群主/管理员通过',
+    commandTimeout: '命令超时',
+    exitCode: (code) => `退出码 ${code}`,
   },
   preflight: {
     errorCode: (code) => `错误码：${code}`,
@@ -1402,6 +1494,52 @@ export const en: Messages = {
     ago: (value, unit) => `${value}${unit} ago`,
     killUsage: 'Usage: lark-channel-bridge kill <bot id or number>',
     killNotFound: (target) => `✗ No bot matches: ${target}\n  See the list with: lark-channel-bridge ps`,
+  },
+  webUi: {
+    killManaged: (id, pid, platform, stop, restart) =>
+      `✗ Bot ${id} (pid ${pid}) is kept running by ${platform}, so it would come straight back.\n  To stop it:    ${stop}\n  To restart it: ${restart}`,
+    notRunning: 'The control page is not running.\n  Open it with: lark-channel-bridge ui',
+    autostartOff: '  It will no longer start when you sign in to this computer.',
+    stopped: '✓ The control page and its bots are stopped\n  Start them again with: lark-channel-bridge ui',
+    running: '✓ The control page is running in the background',
+    onlineBots: (names) => `  Bots online: ${names}`,
+    oldNotStopped: '✗ The previous control page has not fully stopped. Try again shortly, or run:\n  lark-channel-bridge unregister --web-ui\n  lark-channel-bridge ui',
+    openHint: '  Open the control page any time with: lark-channel-bridge ui',
+    switching: 'Moving your bot over to the control page (settings are kept)...',
+    foregroundHint: 'You can also run it in this window instead (keep the window open):\n  lark-channel-bridge run --web-ui',
+    profileOnline: (name) => `✓ Bot "${name}" is online`,
+    profileFailed: (name, reason) => `⚠️ Bot "${name}" did not start, will retry: ${reason}`,
+    alreadyRunning: (url) => `The control page is already running: ${url}`,
+    alreadyRunningElsewhere: 'The control page is already running in another process.',
+    address: (url) => `✓ Control page: ${url}`,
+    opening: (url) => `Opening the control page: ${url}\n  If your browser does not open, paste that address into it.`,
+    notReady: (log) => `✗ The control page did not come up. Log: ${log}`,
+    cardNote: (url) => `🖥️ **Control page** (opens only on the computer that runs the bot)\n[${url}](${url})`,
+    forwardFetchFailed: 'I could not load the messages inside that forward (Lark timed out, and retrying did not help). Please forward it again in a moment.',
+    incompleteConfig: (name) => `"${name}" is not fully set up yet`,
+    appInUse: (name) => `This Lark app is already used by "${name}", so it cannot run twice`,
+    runningElsewhere: 'This bot is already running in another window on this computer. Close that one, then start it here.',
+    profileNotRunning: (name) => `"${name}" is not running`,
+    saveFailed: (reason) => `Could not save: ${reason}`,
+    authNotFinished: 'Access is not approved yet. Approve it in the browser, then try again.',
+    authStartFailed: (reason) => `Could not start the approval: ${reason || 'lark-cli returned no link'}`,
+    needAddMemberScope: 'Adding the bot to a group needs one more permission (add group members)',
+    noApp: 'This bot has no Lark app yet',
+    credentialsRequired: 'App ID and App Secret are required',
+    credentialsInvalid: (reason) => `App ID or App Secret was rejected: ${reason ?? 'unknown reason'}`,
+    badName: (name) => `"${name}" cannot be used as a name. Avoid spaces and / \\ : * ? " < > |`,
+    nameTaken: (name) => `The name "${name}" is taken. Choose another one`,
+    qrFailed: (reason) => `Could not create the bot from the QR code${reason ? `: ${reason}` : ''}`,
+    qrNotScanned: 'The QR code has not been scanned yet',
+    qrExpired: 'The QR code expired. Create a new one',
+    unnamedChat: '(unnamed group)',
+    listChatsFailed: 'Could not list groups',
+    searchChatsFailed: 'Could not search groups',
+    addBotFailed: 'Could not add the bot to the group',
+    addBotRejected: 'Could not add the bot: the app is not available to this group, or lacks the im:chat permission (check both in the Lark developer console)',
+    addBotPending: 'Request sent, waiting for the group owner or an admin',
+    commandTimeout: 'timed out',
+    exitCode: (code) => `exit code ${code}`,
   },
   preflight: {
     errorCode: (code) => `Error code: ${code}`,
@@ -1900,6 +2038,52 @@ export const vi: Messages = {
     ago: (value, unit) => `${value} ${{ s: 'giây', m: 'phút', h: 'giờ', d: 'ngày' }[unit]} trước`,
     killUsage: 'Cách dùng: lark-channel-bridge kill <mã bot hoặc số thứ tự>',
     killNotFound: (target) => `✗ Không tìm thấy bot: ${target}\n  Xem danh sách bằng lệnh: lark-channel-bridge ps`,
+  },
+  webUi: {
+    killManaged: (id, pid, platform, stop, restart) =>
+      `✗ Bot ${id} (pid ${pid}) do ${platform} giữ chạy nền, tắt kiểu này nó sẽ tự bật lại ngay.\n  Muốn tắt hẳn:       ${stop}\n  Muốn khởi động lại: ${restart}`,
+    notRunning: 'Trang quản lý chưa chạy.\n  Mở bằng lệnh: lark-channel-bridge ui',
+    autostartOff: '  Từ giờ sẽ không tự bật khi bạn mở máy nữa.',
+    stopped: '✓ Đã tắt trang quản lý và các bot trong đó\n  Bật lại bằng lệnh: lark-channel-bridge ui',
+    running: '✓ Trang quản lý đang chạy nền',
+    onlineBots: (names) => `  Bot đang hoạt động: ${names}`,
+    oldNotStopped: '✗ Trang quản lý cũ chưa tắt hẳn. Thử lại sau ít giây, hoặc chạy:\n  lark-channel-bridge unregister --web-ui\n  lark-channel-bridge ui',
+    openHint: '  Mở trang quản lý bất cứ lúc nào bằng lệnh: lark-channel-bridge ui',
+    switching: 'Đang chuyển bot sang chạy cùng trang quản lý (giữ nguyên cài đặt)...',
+    foregroundHint: 'Bạn vẫn có thể chạy ngay trong cửa sổ này (nhớ để cửa sổ mở):\n  lark-channel-bridge run --web-ui',
+    profileOnline: (name) => `✓ Bot "${name}" đã hoạt động`,
+    profileFailed: (name, reason) => `⚠️ Chưa bật được bot "${name}", sẽ tự thử lại: ${reason}`,
+    alreadyRunning: (url) => `Trang quản lý đang chạy sẵn: ${url}`,
+    alreadyRunningElsewhere: 'Trang quản lý đang chạy ở một tiến trình khác.',
+    address: (url) => `✓ Trang quản lý: ${url}`,
+    opening: (url) => `Đang mở trang quản lý: ${url}\n  Nếu trình duyệt không tự mở, hãy copy địa chỉ trên và dán vào trình duyệt.`,
+    notReady: (log) => `✗ Trang quản lý chưa mở được. Xem nhật ký: ${log}`,
+    cardNote: (url) => `🖥️ **Trang quản lý** (chỉ mở được trên máy tính đang chạy bot)\n[${url}](${url})`,
+    forwardFetchFailed: 'Mình không tải được nội dung các tin nhắn bạn chuyển tiếp (Lark phản hồi quá lâu, đã thử lại nhưng không được). Bạn chuyển tiếp lại sau ít phút nhé.',
+    incompleteConfig: (name) => `"${name}" chưa được cài đặt đầy đủ`,
+    appInUse: (name) => `Ứng dụng Lark này đang được "${name}" dùng, không chạy hai lần được`,
+    runningElsewhere: 'Bot này đang chạy ở một cửa sổ khác trên máy. Tắt cửa sổ đó rồi bật lại ở đây.',
+    profileNotRunning: (name) => `"${name}" không chạy`,
+    saveFailed: (reason) => `Lưu không thành công: ${reason}`,
+    authNotFinished: 'Bạn chưa đồng ý cấp quyền. Bấm đồng ý trên trình duyệt rồi thử lại.',
+    authStartFailed: (reason) => `Không mở được bước cấp quyền: ${reason || 'lark-cli không trả về đường link'}`,
+    needAddMemberScope: 'Để thêm bot vào nhóm cần thêm một quyền (thêm thành viên nhóm)',
+    noApp: 'Bot này chưa có ứng dụng Lark',
+    credentialsRequired: 'Cần nhập App ID và App Secret',
+    credentialsInvalid: (reason) => `App ID hoặc App Secret không đúng: ${reason ?? 'không rõ lý do'}`,
+    badName: (name) => `Không dùng được tên "${name}". Tránh dấu cách và các ký tự / \\ : * ? " < > |`,
+    nameTaken: (name) => `Đã có bot tên "${name}". Hãy chọn tên khác`,
+    qrFailed: (reason) => `Không tạo được bot bằng mã QR${reason ? `: ${reason}` : ''}`,
+    qrNotScanned: 'Mã QR chưa được quét',
+    qrExpired: 'Mã QR đã hết hạn. Hãy tạo mã mới',
+    unnamedChat: '(nhóm chưa đặt tên)',
+    listChatsFailed: 'Không lấy được danh sách nhóm',
+    searchChatsFailed: 'Không tìm được nhóm',
+    addBotFailed: 'Không thêm được bot vào nhóm',
+    addBotRejected: 'Không thêm được bot: ứng dụng chưa dùng được cho nhóm này, hoặc thiếu quyền im:chat (kiểm tra trong trang quản trị ứng dụng của Lark)',
+    addBotPending: 'Đã gửi yêu cầu, chờ chủ nhóm hoặc quản trị viên duyệt',
+    commandTimeout: 'quá thời gian chờ',
+    exitCode: (code) => `mã lỗi ${code}`,
   },
   preflight: {
     errorCode: (code) => `Mã lỗi: ${code}`,

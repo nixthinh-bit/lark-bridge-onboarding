@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { en, vi, zh, type Messages } from './messages';
 
 export type { Messages } from './messages';
@@ -28,9 +29,37 @@ let pinned = false;
 /** True once a CLI entry point chose a language, by flag or by locale. */
 let selected = false;
 
+/**
+ * One process can host several bots, each with its own stored language, plus a
+ * web page whose reader may want yet another. Work done on behalf of one of
+ * them runs inside a scope that names its language; everything else (the plain
+ * single-bot CLI) sees the process-wide {@link current}.
+ */
+interface LangScope {
+  read: () => Lang | undefined;
+  /** An explicit choice for this scope, which even `--lang` does not outrank. */
+  explicit: boolean;
+}
+const scopes = new AsyncLocalStorage<LangScope>();
+
+/** Run `fn`, and all async work it starts, in a language picked by the caller. */
+export function withLang<T>(lang: Lang | undefined, fn: () => T): T {
+  return lang ? scopes.run({ read: () => lang, explicit: true }, fn) : fn();
+}
+
+/**
+ * Run a bot in its profile's language. Takes a reader, not a value, so that a
+ * change saved from `/config` or the web page shows on the very next message.
+ */
+export function withProfileLang<T>(read: () => Lang | undefined, fn: () => T): T {
+  return scopes.run({ read, explicit: false }, fn);
+}
+
 /** The active language. */
 export function getLang(): Lang {
-  return current;
+  const scope = scopes.getStore();
+  if (!scope || (pinned && !scope.explicit)) return current;
+  return scope.read() ?? current;
 }
 
 /**
@@ -40,11 +69,21 @@ export function getLang(): Lang {
  * never chose one.
  */
 export function langToRemember(): Lang | undefined {
-  return selected ? current : undefined;
+  return selected || scopes.getStore() ? getLang() : undefined;
 }
 
-/** Select the active language deliberately. Outranks the profile preference. */
+/**
+ * Select the active language deliberately. Outranks the profile preference.
+ *
+ * Inside a scope the caller has just saved the choice to the profile, which is
+ * where the scope reads it from. All that is left is to lift a `--lang` that
+ * would hide it; other bots in this process keep their own language.
+ */
 export function setLang(lang: Lang): void {
+  if (scopes.getStore()) {
+    pinned = false;
+    return;
+  }
   current = lang;
   pinned = true;
   selected = true;
@@ -84,7 +123,7 @@ export function isLang(value: unknown): value is Lang {
 
 /** The message pack for the active language. */
 export function t(): Messages {
-  return PACKS[current];
+  return PACKS[getLang()];
 }
 
 /** Parse a language tag (`vi`, `vi_VN.UTF-8`, `en-GB`, …), if supported. */
