@@ -9,6 +9,7 @@ import {
   getLang,
   initLangFromEnv,
   isLang,
+  langToRemember,
   setLang,
   t,
 } from '../../../src/i18n/index.js';
@@ -64,6 +65,25 @@ describe('isLang', () => {
     expect(isLang('fr')).toBe(false);
     expect(isLang('')).toBe(false);
     expect(isLang(undefined)).toBe(false);
+  });
+});
+
+describe('service messages', () => {
+  afterEach(() => setLang('zh'));
+
+  it('never shows Chinese to someone who chose another language', () => {
+    for (const lang of ['en', 'vi'] as const) {
+      setLang(lang);
+      for (const [key, value] of Object.entries(t().service)) {
+        const text = typeof value === 'function' ? (value as (...a: unknown[]) => string)('x', 's') : value;
+        expect(text, `${lang}.${key}`).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  });
+
+  it('remembers the setup language for the background bot', () => {
+    initLangFromEnv({ LANG: 'vi_VN.UTF-8' });
+    expect(langToRemember()).toBe('vi');
   });
 });
 
