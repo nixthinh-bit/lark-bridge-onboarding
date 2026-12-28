@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { readAndPrune, resolveTarget, isAlive } from '../../runtime/registry';
 import type { ProcessEntry } from '../../runtime/registry';
 
@@ -11,10 +12,10 @@ import type { ProcessEntry } from '../../runtime/registry';
 export function runPs(): void {
   const live = readAndPrune();
   if (live.length === 0) {
-    console.log('当前没有 bot 在运行。');
+    console.log(t().service.noBots);
     return;
   }
-  console.log(`# 当前共 ${live.length} 个 bot 在运行\n`);
+  console.log(t().service.botCount(live.length));
   const rows = live.map((e, idx) => {
     const ago = formatAgo(Date.now() - new Date(e.startedAt).getTime());
     const app = e.botName ? `${e.botName} (${e.appId})` : e.appId;
@@ -27,35 +28,30 @@ export function runPs(): void {
       version: e.version,
     };
   });
-  const headers = { idx: '#', id: 'ID', pid: 'PID', app: 'Bot', started: '启动', version: '版本' };
+  const m = t().service;
+  const headers = { idx: '#', id: 'ID', pid: 'PID', app: 'Bot', started: m.colStarted, version: m.colVersion };
   printTable([headers, ...rows]);
 }
 
 export async function runKillCli(target: string | undefined): Promise<void> {
   if (!target) {
-    console.error('用法: lark-channel-bridge kill <bot id 或序号>');
+    console.error(t().service.killUsage);
     process.exit(1);
   }
   const entry = resolveTarget(target);
   if (!entry) {
-    console.error(`✗ 没找到匹配的 bot:${target}`);
-    console.error('  用 `lark-channel-bridge ps` 看可选目标。');
+    console.error(t().service.killNotFound(target));
     process.exit(1);
   }
-  console.log(`正在关闭 bot ${entry.id}…`);
   let result: StopProcessEntryResult;
   try {
     result = await stopProcessEntry(entry);
   } catch (err) {
-    console.error(`✗ 关闭失败:${(err as Error).message}`);
+    console.error(t().service.botCloseFailed(entry.id, (err as Error).message));
     process.exit(1);
   }
 
-  if (result === 'killed') {
-    console.log(`✓ 已强制关闭 bot ${entry.id}。`);
-    return;
-  }
-  console.log(`✓ 已关闭 bot ${entry.id}。`);
+  console.log(result === 'killed' ? t().service.pidKilled(entry.pid) : t().service.botClosed(entry.id));
 }
 
 export type StopProcessEntryResult = 'terminated' | 'killed';
@@ -85,11 +81,12 @@ export async function stopProcessEntry(
   throw new Error(`process ${entry.pid} did not exit after SIGKILL`);
 }
 
-function formatAgo(ms: number): string {
-  if (ms < 60_000) return `${Math.floor(ms / 1000)}s 前`;
-  if (ms < 3_600_000) return `${Math.floor(ms / 60_000)}m 前`;
-  if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)}h 前`;
-  return `${Math.floor(ms / 86_400_000)}d 前`;
+export function formatAgo(ms: number): string {
+  const { ago } = t().service;
+  if (ms < 60_000) return ago(Math.floor(ms / 1000), 's');
+  if (ms < 3_600_000) return ago(Math.floor(ms / 60_000), 'm');
+  if (ms < 86_400_000) return ago(Math.floor(ms / 3_600_000), 'h');
+  return ago(Math.floor(ms / 86_400_000), 'd');
 }
 
 /** Minimal fixed-width table. Header row is index 0. */

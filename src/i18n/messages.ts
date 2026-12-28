@@ -384,6 +384,56 @@ export interface Messages {
     agentSelected: (agent: string) => string;
     startCancelled: string;
   };
+  /** Starting, stopping and watching the bot from the terminal. */
+  service: {
+    unsupported: (cmd: string) => string;
+    startFailed: string;
+    restartFailed: string;
+    stillClosingHint: string;
+    startCancelled: string;
+    noCredentials: string;
+    lockHeld: (kind: 'profile' | 'app') => string;
+    lockUnknownHolder: string;
+    lockNonInteractive: string;
+    confirmReplace: string;
+    pidStopped: (pid: number) => string;
+    pidKilled: (pid: number) => string;
+    waiting: string;
+    waitingAgain: string;
+    started: string;
+    restarted: string;
+    process: string;
+    notConnected: (stderrLog: string, stdoutLog: string) => string;
+    replacingOld: string;
+    stopWarning: (stderr: string) => string;
+    oldNotStopped: string;
+    notRunning: string;
+    stopFailed: (stderr: string) => string;
+    stopped: (bot: string) => string;
+    running: (bot: string) => string;
+    pid: (pid: string) => string;
+    logs: string;
+    lastExit: (code: string) => string;
+    unregistered: (dir: string) => string;
+    noProfile: string;
+    closing: (signal: string) => string;
+    listening: string;
+    connected: string;
+    reconnecting: string;
+    reconnected: string;
+    connectionError: (err: string) => string;
+    sameAppRunning: (count: number) => string;
+    sameAppNonInteractive: string;
+    botClosed: (id: string) => string;
+    botCloseFailed: (id: string, err: string) => string;
+    noBots: string;
+    botCount: (count: number) => string;
+    colStarted: string;
+    colVersion: string;
+    ago: (value: number, unit: 's' | 'm' | 'h' | 'd') => string;
+    killUsage: string;
+    killNotFound: (target: string) => string;
+  };
   preflight: {
     errorCode: (code: string) => string;
     notFoundTitle: (agent: string) => string;
@@ -808,6 +858,55 @@ export const zh: Messages = {
     agentPickerCancelled: '已取消 agent 选择。',
     agentSelected: (agent) => `已选择 ${agent}`,
     startCancelled: '已取消启动。',
+  },
+  service: {
+    unsupported: (cmd) => `${cmd}: 当前系统不支持后台运行。\n  目前支持: macOS (launchd) / Linux (systemd) / Windows (Task Scheduler)`,
+    startFailed: '✗ bot 启动失败',
+    restartFailed: '✗ bot 重启失败',
+    stillClosingHint: '最常见原因:旧的 bot 实例还在收尾。请试以下任一种:\n  1. 稍等几秒,重新运行 `start`\n  2. 或彻底清除注册再启动:\n       unregister\n       start\n\n原始错误:',
+    startCancelled: '已取消启动。',
+    noCredentials: 'bot 还没配置 app 凭据。\n请重新运行 `start` 完成首次扫码向导或传入已有应用信息。',
+    lockHeld: (kind) => `✗ 当前 ${kind} 已有 bridge 进程占用。`,
+    lockUnknownHolder: '  请先停止正在运行的占用进程，再执行 start。',
+    lockNonInteractive: '非交互模式无法确认停止，请先用 `lark-channel-bridge ps` 查看并用 `lark-channel-bridge kill <bot id>` 停止后重试',
+    confirmReplace: '是否停止旧进程并重新启动? [y/N]: ',
+    pidStopped: (pid) => `✓ 已停止 pid ${pid}`,
+    pidKilled: (pid) => `✓ 已强制停止 pid ${pid}`,
+    waiting: '正在等待 bot 连接...',
+    waitingAgain: '正在等待 bot 重新连接...',
+    started: '✓ 已启动',
+    restarted: '✓ 已重启',
+    process: '进程',
+    notConnected: (stderrLog, stdoutLog) => `⚠ 已下发指令,但 30 秒内未观察到 bot 连接成功。\n  查看日志: tail -f ${stderrLog}\n              tail -f ${stdoutLog}`,
+    replacingOld: '检测到旧 bot 实例,先停掉再重启...',
+    stopWarning: (stderr) => `⚠ 停止 bot 时有警告(继续):\n${stderr}`,
+    oldNotStopped: '✗ 旧 bot 实例没有完全停止。请稍后重试,或:\n  unregister  # 强制清除注册\n  start       # 再次启动',
+    notRunning: 'bot 当前没在后台运行。\n  通过 `start` 启动',
+    stopFailed: (stderr) => `✗ 停止失败:\n${stderr}`,
+    stopped: (bot) => `✓ ${bot} 已停止运行\n  通过 \`start\` 可再次重启`,
+    running: (bot) => `✓ ${bot} 正在后台运行`,
+    pid: (pid) => `  进程 ID: ${pid}`,
+    logs: '  日志:',
+    lastExit: (code) => `  上次退出码: ${code}`,
+    unregistered: (dir) => `✓ 已清除后台运行注册\n  (配置 / 日志 / 会话保留在 ${dir})`,
+    noProfile: '尚未配置 bot。请先运行: lark-channel-bridge start',
+    closing: (signal) => `\n收到 ${signal}，正在关闭...`,
+    listening: '正在监听消息。按 Ctrl+C 退出。\n',
+    connected: '✓ 已连接',
+    reconnecting: '↻ 正在重连…',
+    reconnected: '✓ 已重连',
+    connectionError: (err) => `✗ WS 错误: ${err}`,
+    sameAppRunning: (count) => `⚠️  检测到这个飞书应用已经有 ${count} 个 bot 正在运行:`,
+    sameAppNonInteractive: '⚠️  当前不是交互式启动,已自动取消。如需替换,先用 `kill <bot id>` 关掉旧的。\n',
+    botClosed: (id) => `✓ 已关掉 bot ${id}`,
+    botCloseFailed: (id, err) => `✗ 关掉 bot ${id} 失败:${err}`,
+    noBots: '当前没有 bot 在运行。',
+    botCount: (count) => `# 当前共 ${count} 个 bot 在运行\n`,
+    colStarted: '启动',
+    colVersion: '版本',
+    ago: (value, unit) => `${value}${unit} 前`,
+    killUsage: '用法: lark-channel-bridge kill <bot id 或序号>',
+    killNotFound: (target) => `✗ 没找到匹配的 bot:${target}\n  用 \`lark-channel-bridge ps\` 看可选目标。`,
   },
   preflight: {
     errorCode: (code) => `错误码：${code}`,
@@ -1254,6 +1353,55 @@ export const en: Messages = {
     agentPickerCancelled: 'Agent selection cancelled.',
     agentSelected: (agent) => `Selected ${agent}`,
     startCancelled: 'Startup cancelled.',
+  },
+  service: {
+    unsupported: (cmd) => `${cmd}: this system cannot run the bot in the background.\n  Supported: macOS (launchd) / Linux (systemd) / Windows (Task Scheduler)`,
+    startFailed: '✗ The bot could not start',
+    restartFailed: '✗ The bot could not restart',
+    stillClosingHint: 'Usually the previous bot is still shutting down. Try one of these:\n  1. Wait a few seconds, then run: lark-channel-bridge start\n  2. Or clear the background registration and start again:\n       lark-channel-bridge unregister\n       lark-channel-bridge start\n\nOriginal error:',
+    startCancelled: 'Startup cancelled.',
+    noCredentials: 'The bot is not connected to a Lark app yet.\nRun this to scan the QR code: lark-channel-bridge start',
+    lockHeld: (kind) => `✗ This bot is already running in another process (${kind} in use).`,
+    lockUnknownHolder: '  Stop that process first, then run start again.',
+    lockNonInteractive: 'Cannot ask for confirmation here. Find it with `lark-channel-bridge ps`, stop it with `lark-channel-bridge kill <bot id>`, then try again',
+    confirmReplace: 'Stop the old one and start again? Type y for yes [y/N]: ',
+    pidStopped: (pid) => `✓ Stopped pid ${pid}`,
+    pidKilled: (pid) => `✓ Force-stopped pid ${pid}`,
+    waiting: 'Waiting for the bot to connect...',
+    waitingAgain: 'Waiting for the bot to reconnect...',
+    started: '✓ Started',
+    restarted: '✓ Restarted',
+    process: 'process',
+    notConnected: (stderrLog, stdoutLog) => `⚠ The bot was started but did not connect within 30 seconds. Check your network.\n  Logs: tail -f ${stderrLog}\n        tail -f ${stdoutLog}`,
+    replacingOld: 'The bot is already running. Stopping it before starting again...',
+    stopWarning: (stderr) => `⚠ Warning while stopping the bot (continuing):\n${stderr}`,
+    oldNotStopped: '✗ The previous bot has not fully stopped. Try again shortly, or run:\n  lark-channel-bridge unregister\n  lark-channel-bridge start',
+    notRunning: 'The bot is not running in the background.\n  Start it with: lark-channel-bridge start',
+    stopFailed: (stderr) => `✗ Could not stop the bot:\n${stderr}`,
+    stopped: (bot) => `✓ ${bot} stopped\n  Start it again with: lark-channel-bridge start`,
+    running: (bot) => `✓ ${bot} is running in the background`,
+    pid: (pid) => `  Process ID: ${pid}`,
+    logs: '  Logs:',
+    lastExit: (code) => `  Last exit code: ${code}`,
+    unregistered: (dir) => `✓ Removed from background startup\n  (settings, logs and sessions are kept in ${dir})`,
+    noProfile: 'The bot is not set up yet. Run: lark-channel-bridge start',
+    closing: (signal) => `\nStopping the bot (${signal})...`,
+    listening: 'Ready for messages. Keep this window open; press Ctrl+C to stop.\n',
+    connected: '✓ Connected',
+    reconnecting: '↻ Reconnecting…',
+    reconnected: '✓ Reconnected',
+    connectionError: (err) => `✗ Connection error: ${err}`,
+    sameAppRunning: (count) => `⚠️  This Lark app already has ${count} bot(s) running:`,
+    sameAppNonInteractive: '⚠️  Startup cancelled. To replace the running bot, stop it first: lark-channel-bridge kill <bot id>\n',
+    botClosed: (id) => `✓ Stopped bot ${id}`,
+    botCloseFailed: (id, err) => `✗ Could not stop bot ${id}: ${err}`,
+    noBots: 'No bot is running.',
+    botCount: (count) => `# ${count} bot(s) running\n`,
+    colStarted: 'Started',
+    colVersion: 'Version',
+    ago: (value, unit) => `${value}${unit} ago`,
+    killUsage: 'Usage: lark-channel-bridge kill <bot id or number>',
+    killNotFound: (target) => `✗ No bot matches: ${target}\n  See the list with: lark-channel-bridge ps`,
   },
   preflight: {
     errorCode: (code) => `Error code: ${code}`,
@@ -1703,6 +1851,55 @@ export const vi: Messages = {
     agentPickerCancelled: 'Đã huỷ chọn agent.',
     agentSelected: (agent) => `Đã chọn ${agent}`,
     startCancelled: 'Đã huỷ khởi động.',
+  },
+  service: {
+    unsupported: (cmd) => `${cmd}: máy này không chạy nền được.\n  Hỗ trợ: macOS (launchd) / Linux (systemd) / Windows (Task Scheduler)`,
+    startFailed: '✗ Không bật được bot',
+    restartFailed: '✗ Không khởi động lại được bot',
+    stillClosingHint: 'Thường là do bot cũ chưa tắt hẳn. Thử một trong hai cách:\n  1. Chờ vài giây rồi chạy: lark-channel-bridge start\n  2. Hoặc xoá đăng ký chạy nền rồi bật lại:\n       lark-channel-bridge unregister\n       lark-channel-bridge start\n\nLỗi gốc:',
+    startCancelled: 'Đã huỷ khởi động.',
+    noCredentials: 'Bot chưa được kết nối với ứng dụng Lark nào.\nChạy lệnh này để quét mã QR: lark-channel-bridge start',
+    lockHeld: (kind) => `✗ Bot này đang chạy ở một tiến trình khác (${kind} đang bận).`,
+    lockUnknownHolder: '  Hãy dừng tiến trình đó trước, rồi chạy lại start.',
+    lockNonInteractive: 'Không hỏi xác nhận được ở đây. Xem bằng `lark-channel-bridge ps`, dừng bằng `lark-channel-bridge kill <bot id>`, rồi thử lại',
+    confirmReplace: 'Dừng bot cũ và bật lại? Gõ y để đồng ý [y/N]: ',
+    pidStopped: (pid) => `✓ Đã dừng pid ${pid}`,
+    pidKilled: (pid) => `✓ Đã buộc dừng pid ${pid}`,
+    waiting: 'Đang chờ bot kết nối...',
+    waitingAgain: 'Đang chờ bot kết nối lại...',
+    started: '✓ Đã bật',
+    restarted: '✓ Đã khởi động lại',
+    process: 'tiến trình',
+    notConnected: (stderrLog, stdoutLog) => `⚠ Đã bật bot nhưng sau 30 giây chưa kết nối được. Hãy kiểm tra mạng.\n  Nhật ký: tail -f ${stderrLog}\n           tail -f ${stdoutLog}`,
+    replacingOld: 'Bot đang chạy sẵn. Dừng lại rồi bật mới...',
+    stopWarning: (stderr) => `⚠ Có cảnh báo khi dừng bot (vẫn tiếp tục):\n${stderr}`,
+    oldNotStopped: '✗ Bot cũ chưa dừng hẳn. Chờ một lát rồi thử lại, hoặc chạy:\n  lark-channel-bridge unregister\n  lark-channel-bridge start',
+    notRunning: 'Bot hiện không chạy nền.\n  Bật bằng lệnh: lark-channel-bridge start',
+    stopFailed: (stderr) => `✗ Không dừng được bot:\n${stderr}`,
+    stopped: (bot) => `✓ ${bot} đã dừng\n  Bật lại bằng lệnh: lark-channel-bridge start`,
+    running: (bot) => `✓ ${bot} đang chạy nền`,
+    pid: (pid) => `  Mã tiến trình: ${pid}`,
+    logs: '  Nhật ký:',
+    lastExit: (code) => `  Mã thoát lần trước: ${code}`,
+    unregistered: (dir) => `✓ Đã gỡ khỏi chế độ chạy nền\n  (cấu hình, nhật ký, phiên trò chuyện vẫn giữ trong ${dir})`,
+    noProfile: 'Bot chưa được cài đặt. Hãy chạy: lark-channel-bridge start',
+    closing: (signal) => `\nĐang tắt bot (${signal})...`,
+    listening: 'Bot đã sẵn sàng nhận tin nhắn. Giữ cửa sổ này mở; nhấn Ctrl+C để tắt.\n',
+    connected: '✓ Đã kết nối',
+    reconnecting: '↻ Đang kết nối lại…',
+    reconnected: '✓ Đã kết nối lại',
+    connectionError: (err) => `✗ Lỗi kết nối: ${err}`,
+    sameAppRunning: (count) => `⚠️  Ứng dụng Lark này đang có ${count} bot chạy sẵn:`,
+    sameAppNonInteractive: '⚠️  Đã huỷ khởi động. Muốn thay bot đang chạy, hãy dừng nó trước: lark-channel-bridge kill <bot id>\n',
+    botClosed: (id) => `✓ Đã dừng bot ${id}`,
+    botCloseFailed: (id, err) => `✗ Không dừng được bot ${id}: ${err}`,
+    noBots: 'Không có bot nào đang chạy.',
+    botCount: (count) => `# Đang có ${count} bot chạy\n`,
+    colStarted: 'Bật lúc',
+    colVersion: 'Phiên bản',
+    ago: (value, unit) => `${value} ${{ s: 'giây', m: 'phút', h: 'giờ', d: 'ngày' }[unit]} trước`,
+    killUsage: 'Cách dùng: lark-channel-bridge kill <mã bot hoặc số thứ tự>',
+    killNotFound: (target) => `✗ Không tìm thấy bot: ${target}\n  Xem danh sách bằng lệnh: lark-channel-bridge ps`,
   },
   preflight: {
     errorCode: (code) => `Mã lỗi: ${code}`,

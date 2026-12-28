@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import * as p from '@clack/prompts';
 import { DEFAULT_TENANT, runRegistrationWizard } from '../bot/wizard';
 import { detectInstalledAgents, type DetectedAgent } from '../cli/agent-detection';
-import { t } from '../i18n';
+import { langToRemember, t } from '../i18n';
 import {
   createBootstrapCodexConfig,
   createBootstrapProfileConfig,
@@ -212,7 +212,7 @@ export async function resolveProfileRuntime(
   const profileConfig = await createBootstrapProfileConfig({
     agentKind: bootstrapAgent,
     accounts: encrypted.accounts,
-    preferences: encrypted.preferences,
+    preferences: rememberLang(encrypted.preferences),
     secrets: encrypted.secrets,
     workspace,
     defaultWorkspace: appPaths.defaultWorkspaceDir,
@@ -241,7 +241,7 @@ async function bootstrapProfileIntoExistingRoot(args: {
   const profileConfig = await createBootstrapProfileConfig({
     agentKind: bootstrapAgent,
     accounts: encrypted.accounts,
-    preferences: encrypted.preferences,
+    preferences: rememberLang(encrypted.preferences),
     secrets: encrypted.secrets,
     workspace,
     defaultWorkspace: appPaths.defaultWorkspaceDir,
@@ -425,6 +425,11 @@ async function migrateV1ToV2WithActiveBridgeHandling(
       if (!shouldRetry) throw err;
     }
   }
+}
+
+function rememberLang(preferences: AppConfig['preferences']): AppConfig['preferences'] {
+  const lang = langToRemember();
+  return lang ? { ...preferences, lang: preferences?.lang ?? lang } : preferences;
 }
 
 async function resolveBootstrapAppConfig(opts: ResolveProfileRuntimeOptions): Promise<AppConfig> {
