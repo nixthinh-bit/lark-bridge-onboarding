@@ -1,138 +1,197 @@
-# lark-bridge-onboarding
+# Message Claude from Lark
 
-> **A fork of [zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge).** All credit for the bridge itself belongs to the original project and its contributors — the engine is their work, not mine.
->
-> This fork adds one layer on top: onboarding for people who don't write code. A single install command, a bilingual (English / Tiếng Việt) walkthrough, translated wizard prompts, and plain-language model presets.
->
-> **If you are comfortable in a terminal, use [the upstream project](https://github.com/zarazhangrui/lark-coding-agent-bridge) directly — you do not need this fork.**
+**English** | [Tiếng Việt](./README.vi.md) | [中文](./README.zh.md)
 
-A lightweight bot that bridges Feishu / Lark messenger with your local Claude Code or Codex CLI. Run one command, scan a QR code to bind a PersonalAgent app, and talk to your local coding agent from chat.
+> Send a message in Lark, even from your phone, and Claude does the work on your computer and replies. No coding required.
 
-[中文 README](./README.zh.md) · [README Tiếng Việt](./README.vi.md)
+![status](https://img.shields.io/badge/status-active-brightgreen)
+![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows%20(WSL)-blue)
+![license](https://img.shields.io/badge/license-MIT-yellow)
 
-For a product walkthrough, see the [Feishu document](https://larkcommunity.feishu.cn/docx/OaRIdFIRFoLM3xxTmKwcetHqn5e).
+**Contents:** [Why use it](#why) · [What you can do](#what) · [What you need](#need) · [How to install](#install) · [If something goes wrong](#help) · [Technical details](#tech)
 
 ---
 
-# Start here
+<a id="why"></a>
+## 1. Why use it?
 
-*New to this? Read these seven points first — they answer the questions people actually get stuck on. Everything below this section is upstream's reference documentation.*
+Normally you have to sit at your computer to use Claude Code. With the bridge, you message a bot in Lark from anywhere, and the Claude on your computer picks it up.
 
-**🇻🇳 Người Việt: [đọc bản tiếng Việt đầy đủ tại đây](./README.vi.md).**
-
-### 1. How is this different from `lark-cli`?
-
-If you have used `lark-cli`, this is the easiest thing to confuse. They point in **opposite directions**:
-
-| | **lark-cli** | **Bridge** (this project) |
-|---|---|---|
-| Where you sit | **At your computer**, typing in a terminal | **In Lark** — your phone works too |
-| What Lark is | **The thing being worked on** — Claude reaches *out* to edit Docs, Bases, send messages | **A remote keyboard** — Lark pushes commands *in* to your machine |
-| What your computer is | Where you happen to be sitting | **Where Claude runs — it must stay on** |
-
-> **lark-cli** lets Claude *work on Lark*.
-> **Bridge** lets you *drive Claude from Lark*.
-
-They are separate Lark apps, so installing one does not affect the other. Used together they compound: message from your phone → the bridge wakes Claude at home → Claude uses lark-cli to edit your Base.
-
-### 2. ⚠️ Your computer must stay on
-
-**The bot only answers while your computer is awake.**
-
-This is a deliberate design choice, not a limitation to work around: the bridge is **not a cloud service**. Your code and files never leave your machine, it uses your own Claude account, and your data stays local. The price is that the machine has to be alive.
-
-- **Computer off** → the bot is dead.
-- **Asleep, or laptop lid closed** → also dead. This is the one that surprises people.
-- **Network drops** → temporarily out; the bridge reconnects on its own.
-
-Messages sent while the machine is off are **not processed later** — you have to resend them.
-
-### 3. What you need first
-
-| | Required? | If missing |
-|---|---|---|
-| **Node.js ≥ 20.12** | ✅ Required | Won't install |
-| **Claude Code (`claude`)** | ✅ **Required** | **The bot won't run** — this is the brain |
-| **lark-cli** | ⚠️ Recommended | The bot runs, but **can't touch Lark** (no cards, no Doc/Base access) |
-
-The bridge does not think for itself — it drives the `claude` **already installed on your machine**. Check with `claude --version`; if that fails:
-
-```bash
-npm i -g @anthropic-ai/claude-code
-claude auth login
+```mermaid
+flowchart LR
+    A["You<br/>message in Lark"] --> B["Lark Bridge<br/>on your computer"]
+    B --> C["Claude Code<br/>does the work"]
+    C -. "replies in Lark" .-> A
 ```
 
-> Installing the **Claude desktop app is not enough** — it does not ship the `claude` command.
+**Is this the same as lark-cli?** No, they work in opposite directions. [lark-cli](https://github.com/nixthinh-bit/lark-cli-onboarding) lets Claude work *on* Lark while you sit at the computer. The bridge lets you talk to Claude *from* Lark. You don't need to set up lark-cli first: the installer below adds what the bot needs.
 
-The bridge can auto-install lark-cli, **but only in interactive mode**. Start it as a background service first and it silently skips that step, leaving you wondering why the bot can't reach Lark. Installing lark-cli up front avoids the trap entirely: **[lark-cli-onboarding](https://github.com/nixthinh-bit/lark-cli-onboarding)**.
+> ⚠️ **The bot only answers while your computer is on and awake.** It is not a cloud service. Messages sent while the computer is off are not handled later, so send them again.
 
-### 4. Install
+---
 
-```bash
-npm i -g lark-bridge-onboarding
+<a id="what"></a>
+## 2. What can you do with it?
+
+| Area | You can say |
+|------|-------------|
+| 📁 Files on your computer | *"Read the files in Downloads/report and summarize them."* |
+| 🖼️ Images and files you send | Send a photo or file, then *"Put this into a table."* |
+| 📄 Lark docs, Base, calendar | *"What's on my calendar today?"* The first time, the bot sends a link to approve access |
+| 💬 Comments in Lark docs | Mention the bot in a comment, and it replies there |
+| 💻 Code | *"Fix the bug in this project and explain what you changed."* |
+
+Handy commands to send to the bot: `/help` (everything), `/new` (start fresh), `/stop` (stop the current task), `/config` (language, model, access).
+
+---
+
+<a id="need"></a>
+## 3. What do you need?
+
+- [ ] **A paid Claude account** (Pro or higher)
+- [ ] **A Lark account**, signed in on your phone to scan a QR code
+- [ ] **A Mac, Linux, or Windows computer** (Windows needs Ubuntu added once, [see Step 1](#install))
+
+You don't need to install anything beforehand, and you don't need an App ID.
+
+---
+
+<a id="install"></a>
+## 4. How to install
+
+One window, one command. You do two things yourself: sign in to Claude and scan a QR code.
+
+```mermaid
+flowchart LR
+    S1["1. Open Terminal"] --> S2["2. Paste one command<br/>press Enter"]
+    S2 --> S3["3. Sign in<br/>to Claude"]
+    S3 --> S4["4. Scan the QR code<br/>with Lark"]
+    S4 --> S5["5. Message<br/>the bot"]
 ```
 
-That is the whole install. The package ships with the build already inside it, so there is no compiler step and nothing to clone — it works the same on macOS, Linux, and Windows. The command it installs is still `lark-channel-bridge`.
+### Step 1. Open Terminal
+
+Terminal is a window for typing commands. Macs have it built in; Windows needs Ubuntu added once.
+
+| | 🍎 Mac | 🪟 Windows |
+|---|--------|------------|
+| **Open it** | Press `Cmd ⌘` + `Space`, type `Terminal`, press `Enter` | Press the `Windows` key, type `Ubuntu`, press `Enter` |
+| **Paste a command** | `Cmd ⌘` + `V` | `Ctrl` + `Shift` + `V`, or right-click |
+| **Run it** | `Enter` | `Enter` |
 
 <details>
-<summary>Want the installer to set up Claude Code too?</summary>
+<summary>🪟 No Ubuntu on Windows yet? Install it once</summary>
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/nixthinh-bit/lark-bridge-onboarding/main/install.sh | bash
-```
+1. Press the `Windows` key and type `PowerShell`. Right-click **Windows PowerShell** and choose **Run as administrator**.
+2. Paste this and press `Enter`:
+   ```powershell
+   wsl --install
+   ```
+3. Restart your computer.
+4. Press the `Windows` key, type `Ubuntu`, press `Enter`. Choose a username and password when asked.
 
-Same result, plus it checks Node.js, checks Claude Code (and **asks** before installing it), and points you at lark-cli if it's missing. macOS/Linux only (it's a bash script). Prefix with `LARK_CHANNEL_LANG=vi` for Vietnamese.
+You need Windows 11, or Windows 10 version 2004 or later. Paste the command in Step 2 into the **Ubuntu** window, not PowerShell.
 
 </details>
 
-> ⚠️ **Already have upstream installed?** Both packages install the same `lark-channel-bridge` command, and npm won't let one overwrite the other (you'd get `EEXIST`). Remove upstream first: `npm rm -g lark-channel-bridge && npm i -g lark-bridge-onboarding`. The one-command installer does this for you. Your config in `~/.lark-channel` is kept. To go back to upstream: `npm rm -g lark-bridge-onboarding && npm i -g lark-channel-bridge`.
-
-### 5. First run — just scan the QR code
+### Step 2. Paste this command
 
 ```bash
-lark-channel-bridge run
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/nixthinh-bit/lark-bridge-onboarding/main/install.sh)"
 ```
 
-**You do not need to open a developer console, create an app by hand, or copy an App ID or App Secret.** The wizard does all of it:
+Press `Enter` and keep the window open. It installs Node.js, Claude Code, lark-cli and the bridge if they are missing, and skips what you already have. It doesn't ask for your computer's password.
 
-1. A **QR code** appears in your terminal.
-2. Scan it with the **Lark app on your phone**.
-3. The Lark app is **created automatically**, with permissions pre-filled.
-4. Done — config is written to `~/.lark-channel/config.json`.
+### Step 3. Sign in to Claude
 
-Whoever scans the QR becomes the app owner, so you can message the bot immediately.
+Your browser opens by itself. Sign in, approve, and return to the same window. If the page shows a code, copy it, paste it into the window and press `Enter`.
 
-Use `--lang vi` (or `en`, `zh`) to override the language detected from your OS locale.
+Already signed in? This step is skipped.
 
-> **The QR code goes to Lark international (`larksuite.com`).** That is this fork's default, and the terminal says so before the code renders.
-> On **Feishu (China)**? Run `lark-channel-bridge run --tenant feishu` instead.
->
-> **App creation blocked?** Some organizations require admin approval — ask your Lark admin.
+### Step 4. Scan the QR code
 
-### 6. Pick a model — and protect your 5-hour window
+A QR code appears in the same window. Open **Lark on your phone**, scan it and approve. No phone nearby? Open the link printed under the code.
 
-Message `/config` to the bot; the card has a model picker.
+Lark creates the bot for you. If you are asked to choose between Lark and Feishu, pick the one you use; Feishu is the version for China.
 
-The bridge **spends no tokens of its own**, but every message you send is **a real Claude Code turn** on your machine:
+### Step 5. Message the bot
 
-- `claude` logged in with a **subscription (Pro/Max)** → each message **counts against the same 5-hour window** as terminal use. There is no separate quota.
-- `claude` logged in with an **API key** → billed per token, with **no** 5-hour window.
+When you see **Done!**, open Lark, find the bot by name and say *"hello"*. On a Mac you can now close the window; the bot runs in the background and comes back when you sign in to the computer. On Windows, keep one Ubuntu window open (minimized is fine).
 
-⚠️ Firing off requests from your phone is easy, so the window burns faster than you'd expect. Drop to Haiku for light work; save Opus for what needs it.
+### 🔒 Before you share the bot
 
-### 7. 🔒 Tighten access before you use it
+- **Only you can use it** at first. To add one person: `/invite user @name`.
+- **Don't send `/invite group`** unless you mean it. Everyone in that group could then have Claude read, change and delete files on your computer.
+- The bot can do anything you can on this computer. To limit it, see [Permission modes](#permission-modes).
+- Each message uses your Claude plan, just like typing in Claude Code. Choose a lighter model in `/config` for small tasks.
 
-Only you — the person who scanned the QR — can use the bot by default. But:
+<a id="app-id"></a>
+### When do you need an App ID?
 
-> **Don't run `/invite group`** unless you mean it. Allowing a group lets **every member of that group** drive Claude on your machine — reading files, editing them, running commands.
+**Usually never.** Only if your company blocks creating apps by QR code. Then:
 
-Prefer `/invite user @name`. And consider lowering the permission mode from the `full` default to `workspace` or `read-only` — see [Permission modes](#permission-modes) below.
+1. Ask your Lark admin for an app with a bot, and its **App ID** (starts with `cli_`) and **App Secret**. The app must be published, and its **Event Subscription** must use **long connection**, or the bot receives nothing.
+2. Open a new Terminal window, paste this with your own App ID, and press `Enter`:
+   ```bash
+   lark-channel-bridge start --app-id cli_xxx
+   ```
+3. Paste the App Secret when asked and press `Enter`. Nothing shows as you paste; that's normal. The App Secret is a password, so don't share it.
 
 ---
 
-*The rest of this file is upstream's reference documentation.*
+<a id="help"></a>
+## 5. If something goes wrong
 
-## What it does
+**First, try this:** paste the command from [Step 2](#install) again. It skips finished steps, repairs the rest and restarts the bot.
+
+| You see | Do this |
+|---------|---------|
+| The bot doesn't answer | Check that the computer is on, awake and online. Then paste the install command again |
+| The bot stops when the Mac sleeps | System Settings → Battery → Options → turn on *Prevent automatic sleeping on power adapter when the display is off*. Closing the lid still puts it to sleep |
+| The bot stops after closing Ubuntu on Windows | Keep one Ubuntu window open |
+| The QR code expired | Paste the install command again for a new one |
+| Lark won't scan the code | You may be using Feishu. Put `LARK_BRIDGE_TENANT=feishu ` in front of the install command |
+| Lark says you can't create an app | Ask your admin, or see [App ID](#app-id) |
+| Claude sign-in fails | Check that your Claude account is on a paid plan |
+| `command not found` for `lark-channel-bridge` | Open a new Terminal window |
+| Some lines appear in Chinese | The bot still works. Look for `✓` (good) or `✗` (problem) |
+
+**Turn the bot on and off** (in a new Terminal window):
+
+```bash
+lark-channel-bridge stop        # turn off
+lark-channel-bridge start       # turn on
+lark-channel-bridge status      # is it running?
+lark-channel-bridge unregister  # turn off for good, including at startup
+```
+
+---
+
+<a id="tech"></a>
+## 6. Technical details
+
+You don't need this part to use the bot.
+
+This is a fork of **[zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge)**. The bridge itself is their work; this fork adds the installer, translations and this guide. If you are comfortable in a terminal, you can use upstream directly.
+
+### What the installer does
+
+| Step | Details |
+|------|---------|
+| Node.js | If missing or older than 20.12, downloads the official v24 build from nodejs.org, checks its SHA-256, and unpacks it to `~/.local/share/lark-bridge/node` |
+| Claude Code, lark-cli | Installed if missing |
+| Bridge | `npm i -g lark-bridge-onboarding`. Replaces upstream's `lark-channel-bridge` package if present. Uses `~/.local` when npm's own folder is not writable |
+| PATH | Adds the folders above to `~/.zshrc`, `~/.bash_profile` or `~/.bashrc` |
+| Sign-in and start | `claude auth login`, then `lark-channel-bridge start`, which shows the QR code and installs a background service |
+
+| Environment variable | Effect |
+|----------------------|--------|
+| `LARK_CHANNEL_LANG=vi` or `en` | Language (default: your system's) |
+| `LARK_BRIDGE_TENANT=feishu` | Create the app on Feishu (China) |
+| `LARK_BRIDGE_INSTALL_ONLY=1` | Install without signing in or connecting |
+| `LARK_BRIDGE_NPM_PREFIX=<dir>` | Install npm packages under this folder |
+
+### What it does
 
 - Forwards Feishu / Lark messages to local Claude Code or Codex CLI. Send a DM directly, or `@bot` in a group.
 - **Streaming card**: text replies and tool calls update on one Lark card in real time.
@@ -143,33 +202,16 @@ Prefer `/invite user @name`. And consider lowering the permission mode from the 
 - **Images and files**: send them to the bot directly, and the bridge downloads them locally for the agent.
 - **Interactive cards**: `/help`, `/ws list`, and `/status` return cards with clickable buttons.
 
-## Prerequisites
+### First run without the installer
 
-- Node.js **>= 20.12.0**
-- At least one local agent installed and logged in:
-  - Claude Code: `claude`, see https://docs.anthropic.com/en/docs/claude-code/quickstart
-  - Codex CLI: `codex`, see https://developers.openai.com/codex/cli
-- A Feishu / Lark **PersonalAgent** app. The first-run QR wizard can create and bind one for you.
-
-## Install
-
-Use the one-line installer in [step 4](#4-install--one-command) above.
-
-`npm i -g lark-channel-bridge` installs **upstream**, not this fork: the interface there is Chinese only and the QR code points at Feishu China. That is the right choice if you want upstream — but it is not this project.
-
-## First run
+Needs Node.js **>= 20.12.0** and at least one signed-in agent: [Claude Code](https://code.claude.com/docs/en/quickstart) (`claude`) or [Codex CLI](https://developers.openai.com/codex/cli) (`codex`).
 
 ```bash
-lark-channel-bridge run
+npm i -g lark-bridge-onboarding
+lark-channel-bridge start   # QR code on first run, then runs in the background
 ```
 
-The first run opens a QR-code wizard:
-
-1. A QR code renders in your terminal.
-2. Scan it with the Feishu / Lark app.
-3. Pick or create a PersonalAgent app.
-4. If prompted, choose which agent to initialize.
-5. Config is written to `~/.lark-channel/config.json`.
+`npm i -g lark-channel-bridge` installs **upstream**, not this fork: its interface is Chinese only and its QR code points at Feishu China. Both packages own the same command, so remove one before installing the other. Settings in `~/.lark-channel` are kept.
 
 You do not need to choose a project directory up front. The bridge creates a profile-managed default working directory; after startup, send `/cd <path>` in Feishu / Lark to switch to a real project.
 
@@ -183,9 +225,9 @@ lark-channel-bridge start --app-id cli_xxx
 
 Both the QR wizard and `--app-id` assume **Lark international**. For a Feishu (China) tenant, add `--tenant feishu`.
 
-## Background service
+### Background service
 
-Use `run` for first-run setup and foreground debugging. After the bot can send and receive messages, stop the foreground process with `Ctrl-C`, then use an OS-managed service for background operation:
+Use `start` for normal operation: it runs the bot as an OS-managed service. Use `run` to keep it in the foreground for debugging.
 
 ```bash
 lark-channel-bridge start
@@ -212,7 +254,7 @@ Platform mapping:
 
 Daemon logs are under `~/.lark-channel/profiles/<profile>/logs/daemon/`.
 
-### Multiple profiles: Claude and Codex
+#### Multiple profiles: Claude and Codex
 
 By default, the bridge starts with the currently selected profile. Use `profile use <name>` to change it. Each profile keeps its own app credentials, sessions, working directories, and logs. Create multiple profiles only when you need to connect multiple PersonalAgent apps, or run Claude and Codex as separate bots:
 
@@ -228,9 +270,9 @@ lark-channel-bridge restart --profile codex
 lark-channel-bridge status --profile codex
 ```
 
-## Commands
+### Commands
 
-### Host CLI
+#### Host CLI
 
 ```text
 lark-channel-bridge run [--profile <name>] [--agent claude|codex] [--workspace <path>] [-c <config>]
@@ -257,7 +299,7 @@ lark-channel-bridge profile export <name> --include-secrets --yes
 
 If a profile was created with the wrong agent kind, stop or unregister any matching background service first, then run `profile remove <name>` and recreate it with the intended `--agent`.
 
-### Slash commands inside Feishu / Lark
+#### Slash commands inside Feishu / Lark
 
 | Command | Effect |
 |---|---|
@@ -285,7 +327,7 @@ If a profile was created with the wrong agent kind, stop or unregister any match
 
 DMs do not require an @ mention. Groups and topic groups require `@bot` by default; `@all` is ignored. Cloud-doc comments in supported document types run when the bot is mentioned.
 
-## Reply Display and COT
+### Reply Display and COT
 
 `/config` controls three presentation settings:
 
@@ -295,13 +337,13 @@ DMs do not require an @ mention. Groups and topic groups require `@bot` by defau
 
 When COT is enabled, the bridge splits the process view and final answer into two messages. The COT message is for tracing what the agent did; the final answer is still generated from the agent's raw text, without heuristic bridge-side filtering. If an agent emits final-answer text as ordinary stream text, that text can also appear in the COT process message.
 
-## lark-cli identity policy
+### lark-cli identity policy
 
 Each profile uses a profile-local lark-cli directory at `~/.lark-channel/profiles/<profile>/lark-cli`. The agent process receives `LARKSUITE_CLI_CONFIG_DIR` for that directory, so personal authorization in one profile is not shared with another profile.
 
 The default policy is `bot-only`: lark-cli uses the app/bot identity and does not access personal resources. When a user authorizes personal resources such as calendar, mail, or drive, the current profile can switch to `user-default`, which keeps app identity available and also allows the authorized user identity. Owner/admin users can inspect or change this policy in `/config`; `/status` shows the current summary as `lark-cli: app` or `lark-cli: user-ready`.
 
-## Working directories
+### Working directories
 
 Each profile may define a default working directory through `workspaces.default`. New profiles may be created with `--workspace <path>`; if omitted, the bridge creates a profile-managed default working directory.
 
@@ -317,7 +359,7 @@ This is a profile-field snippet. Do not replace the whole `config.json` with it;
 
 The bridge checks that a selected directory exists, is a directory, and is not an overly broad location such as `/`, the home root, a system directory, or a temp root. The working directory is only the current directory for an agent run. It is not a filesystem sandbox; actual file access still depends on the local agent process and its permission mode.
 
-## Permission modes
+### Permission modes
 
 The recommended user-facing profile config is `permissions.defaultAccess` and `permissions.maxAccess`. New profiles default to `full` for both values so the bridge can keep local tools, authorization flows, file writes, and other agent features fully usable. To tighten a profile, set one or both values to `workspace` or `read-only`; stricter modes can limit local tool execution, login/authorization flows, file writes, and similar capabilities.
 
@@ -342,7 +384,7 @@ Mode mapping:
 
 The legacy `sandbox` field is still readable for old configs. After the bridge saves the profile, it migrates that setting to canonical `permissions`.
 
-## Data directories
+### Data directories
 
 | Path | Content |
 |---|---|
@@ -360,7 +402,7 @@ The legacy `sandbox` field is still readable for old configs. After the bridge s
 
 Set `LARK_CHANNEL_HOME=/path/to/state` to move all local bridge state. `LARK_CHANNEL_LOG_DAYS` overrides log retention.
 
-## Access control
+### Access control
 
 **Chat access is private by default: out of the box, only *you* can use the bot in DMs and groups.** "You" = whoever created / owns the Feishu app (the person who scanned the QR to set it up). The bot figures out who the app owner is automatically from Feishu, so **solo chat use needs zero configuration** — you can DM it and `@`-mention it in any group, and everyone else's chat messages are silently ignored (no "permission denied" reply, which would only confirm the bot exists). Cloud-doc comments are document-scoped; see below.
 
@@ -374,12 +416,12 @@ To let other people or groups in, add them to one of three lists:
 
 > `/invite` and `/remove` can only be run by **you (the creator) and admins**. The `@` in the command points at the *target person* (not the bot) — the bot resolves the mention to their identity, so you never deal with raw IDs.
 
-### Two identities that bypass everything
+#### Two identities that bypass everything
 
 - **You (the creator)**: subject to no list at all — DMs, any group, every command. You **can never lock yourself out**: even if the lists get messed up, DM the bot and send `/config` to get back in. Transfer the app's ownership in the Feishu console and the bot follows the new owner automatically.
 - **Admins**: can DM, run management commands like `/config`, and **bypass the allowed-chats list** — the bot answers them in any group, listed or not. Good for teammates who co-maintain the bot.
 
-### Common setups
+#### Common setups
 
 - **Just me** → nothing to do; this is the default.
 - **Let a teammate DM the bot** → `/invite user @them`
@@ -387,14 +429,14 @@ To let other people or groups in, add them to one of three lists:
 - **First-time setup, onboard every group the bot is already in** → `/invite all group` pulls them all into the list at once; trim with `/remove group` afterwards
 - **Add a co-admin** → `/invite admin @them`
 
-### Worth knowing
+#### Worth knowing
 
 - Changes take effect on the **next message** — no restart needed.
 - **In groups you must `@` the bot first** (DMs don't need it). That's a separate toggle (`/config` → "require @ in groups"), independent of the lists above.
 - Strangers get pure silence — no reply at all. The one exception: if someone `@`-mentions the bot in a group that hasn't been opened up, the bot posts a friendly one-liner telling them an admin can run `/invite group` to enable it.
 - Cloud-doc comments are document-scoped: anyone who can comment in a supported document and mention the bot can trigger a reply.
 
-### Advanced: editing the config file directly
+#### Advanced: editing the config file directly
 
 If you'd rather not do it inside Feishu, `/invite` and `/config` write the matching profile's `access` field in `~/.lark-channel/config.json`. Empty lists mean nobody from that list, not open access. This is a profile-field snippet; do not replace the whole `config.json` with it:
 
@@ -423,11 +465,11 @@ grep '"event":"enter"' ~/.lark-channel/profiles/<profile>/logs/bridge-$(date +%Y
 
 Each line carries `chatId` (group / DM id) and `senderId` (user `open_id`). After a manual edit, **restart the bridge** or send `/reconnect` from an allowed admin context to apply it. For day-to-day tweaks `/invite` / `/config` are easier; direct edits are mainly for deployment scripts that pre-seed access.
 
-## Cloud-doc comments
+### Cloud-doc comments
 
 Cloud-doc comments do not need a separate workspace binding or document allowlist. In supported document comments, mention the bot and the bridge replies in the same thread. Comment runs reuse the document session key and fall back to the user home directory when no document cwd was previously recorded.
 
-## FAQ
+### FAQ
 
 **The bot stays silent or the local CLI never replies.** Usually the local `claude` or `codex` CLI is not logged in, or the current session points to a working directory that no longer exists. Send `/status` to inspect; `/new` often fixes it by starting a fresh session.
 
@@ -435,7 +477,7 @@ Cloud-doc comments do not need a separate workspace binding or document allowlis
 
 **The agent says it cannot see an image I sent.** Upgrade to the latest version. Releases before 0.1.0 had a filename-dedup bug.
 
-## Testing and CI
+### Testing and CI
 
 Local checks:
 
@@ -447,7 +489,7 @@ pnpm build
 
 `pnpm test` includes unit, integration, and process-level adapter tests. CI runs on macOS, Ubuntu, and Windows with `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`, and `pnpm build`.
 
-## Optional telemetry
+### Optional telemetry
 
 By default the bridge reports **nothing**: no metrics, no logs leave your machine, and it pulls in zero telemetry dependencies. The hook below is inert unless you opt in.
 
@@ -473,7 +515,7 @@ export default createAdapter;
 
 A missing module, a bad factory, or a throwing adapter all degrade to noop — telemetry can never stop the bridge from starting or break logging.
 
-## Credits
+### Credits
 
 This project would not exist without **[zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge)**, published under the MIT License by the Lark Channel Bridge contributors.
 

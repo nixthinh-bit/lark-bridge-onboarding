@@ -25,15 +25,29 @@ let current: Lang = 'zh';
  */
 let pinned = false;
 
+/** True once a CLI entry point chose a language, by flag or by locale. */
+let selected = false;
+
 /** The active language. */
 export function getLang(): Lang {
   return current;
+}
+
+/**
+ * The language first-run setup should store on the new profile, so that the
+ * bot (started later by launchd / systemd with no locale) answers in Lark in
+ * the language the person set it up in. Undefined for library callers, which
+ * never chose one.
+ */
+export function langToRemember(): Lang | undefined {
+  return selected ? current : undefined;
 }
 
 /** Select the active language deliberately. Outranks the profile preference. */
 export function setLang(lang: Lang): void {
   current = lang;
   pinned = true;
+  selected = true;
 }
 
 /**
@@ -43,6 +57,7 @@ export function setLang(lang: Lang): void {
  */
 export function initLangFromEnv(env: NodeJS.ProcessEnv = process.env): void {
   current = detectLang(env);
+  selected = true;
   pinned = parseLang(env.LARK_CHANNEL_LANG) !== undefined;
 }
 

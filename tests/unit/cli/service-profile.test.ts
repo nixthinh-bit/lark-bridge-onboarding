@@ -482,7 +482,7 @@ describe('profile-aware service commands', () => {
 
     mocks.readActiveProfile.mockResolvedValue(undefined);
     mocks.loadRootConfig.mockResolvedValue(undefined);
-    await expect(runServiceStatus()).rejects.toThrow('active profile is required');
+    await expect(runServiceStatus()).rejects.toThrow('lark-channel-bridge start');
   });
 
   it('allows cleanup of an explicitly named service after its profile was removed', async () => {
@@ -501,8 +501,7 @@ describe('profile-aware service commands', () => {
 
     expect(mocks.getServiceAdapter).toHaveBeenCalledWith('codex-dev');
     expect(mocks.adapter.deleteFile).toHaveBeenCalled();
-    expect(lines).toContain('✓ 已清除后台运行注册');
-    expect(lines).toContain('  (配置 / 日志 / 会话保留在 /tmp/lark-channel-home)');
+    expect(lines).toContain('✓ 已清除后台运行注册\n  (配置 / 日志 / 会话保留在 /tmp/lark-channel-home)');
   });
 });
 

@@ -1,4 +1,5 @@
 import { isComplete } from '../../config/schema';
+import { t } from '../../i18n';
 import { createInterface } from 'node:readline';
 import { paths } from '../../config/paths';
 import { loadRootConfig, readActiveProfile } from '../../config/profile-store';
@@ -42,10 +43,7 @@ export interface ServiceProfileOptions {
 function requireAdapter(cmdName: string, profile: string): ServiceAdapter {
   const adapter = getServiceAdapter(profile);
   if (!adapter) {
-    console.error(
-      `${cmdName}: 当前系统不支持后台运行。`,
-    );
-    console.error('  目前支持: macOS (launchd) / Linux (systemd) / Windows (Task Scheduler)');
+    console.error(t().service.unsupported(cmdName));
     process.exit(1);
   }
   return adapter;
@@ -66,29 +64,22 @@ function formatServiceStderr(stderr: string): string {
 }
 
 /**
- * Map common failure patterns to Chinese-language hints. Falls through
+ * Map common failure patterns to plain-language hints. Falls through
  * to the raw stderr (with platform-specific noise stripped) so power
  * users can still see the underlying problem.
  */
 function printServiceFailure(verb: 'started' | 'restarted', stderr: string): void {
   const cleaned = formatServiceStderr(stderr);
-  const action = verb === 'started' ? '启动' : '重启';
+  const m = t().service;
+  const title = verb === 'started' ? m.startFailed : m.restartFailed;
 
   if (/bootstrap failed.*input\/output error/i.test(cleaned)) {
-    console.error(`✗ bot ${action}失败。`);
-    console.error('');
-    console.error('最常见原因:旧的 bot 实例还在收尾。请试以下任一种:');
-    console.error('  1. 稍等几秒,重新运行 `start`');
-    console.error('  2. 或彻底清除注册再启动:');
-    console.error('       unregister');
-    console.error('       start');
-    console.error('');
-    console.error('原始错误:');
+    console.error(`${title}\n\n${m.stillClosingHint}`);
     console.error(`  ${cleaned}`);
     return;
   }
 
-  console.error(`✗ bot ${action}失败:`);
+  console.error(`${title}:`);
   console.error(cleaned);
 }
 
@@ -107,15 +98,14 @@ async function ensureBridgeConfigured(
     allowBootstrap: true,
     handleActiveBridgeMigrationConflict: async (err) => {
       const handled = await promptAndStopActiveBridgeMigrationConflict(err, {
-        cancelMessage: '已取消启动。',
+        cancelMessage: t().service.startCancelled,
       });
       if (!handled) process.exit(0);
       return true;
     },
   });
   if (!isComplete(cfg)) {
-    console.error('bot 还没配置 app 凭据。');
-    console.error('请重新运行 `start` 完成首次扫码向导或传入已有应用信息。');
+    console.error(t().service.noCredentials);
     process.exit(1);
   }
   return { profile, cfg, profileConfig, appPaths, configPath };
@@ -134,10 +124,10 @@ async function assertLockNotHeldByAnotherRuntime(
     const servicePid = adapter.isRunning() ? adapter.parseStatus(adapter.describeStatus()).pid : undefined;
     if (servicePid && lock.meta?.pid === Number(servicePid)) return;
 
-    console.error(`✗ 当前 ${kind === 'profile' ? 'profile' : 'app'} 已有 bridge 进程占用。`);
+    console.error(t().service.lockHeld(kind));
     if (!lock.meta) {
       console.error(`  lock: ${target}`);
-      console.error('  请先停止正在运行的占用进程，再执行 start。');
+      console.error(t().service.lockUnknownHolder);
       process.exit(1);
     }
     const app = lock.meta.appId ? ` app=${lock.meta.appId}` : '';
@@ -146,10 +136,7 @@ async function assertLockNotHeldByAnotherRuntime(
     );
 
     if (!opts.confirmStopRuntimeLockProcess && (!process.stdin.isTTY || !process.stdout.isTTY)) {
-      console.error(
-        `  非交互模式无法确认停止 ${kind === 'profile' ? 'profile' : 'app'} 占用进程。` +
-          '请先用 `lark-channel-bridge ps` 查看并用 `lark-channel-bridge kill <bot id>` 停止后重试。',
-      );
+      console.error(`  ${t().service.lockNonInteractive}`);
       process.exit(1);
     }
 
@@ -157,7 +144,7 @@ async function assertLockNotHeldByAnotherRuntime(
       ? await opts.confirmStopRuntimeLockProcess(lock.meta)
       : await confirmStopRuntimeLockProcess();
     if (!confirmed) {
-      console.log('已取消启动。');
+      console.log(t().service.startCancelled);
       process.exit(0);
     }
 
@@ -165,9 +152,9 @@ async function assertLockNotHeldByAnotherRuntime(
       ? await opts.stopRuntimeLockProcess(lock.meta)
       : await stopProcessEntry({ pid: lock.meta.pid });
     if (result === 'killed') {
-      console.log(`✓ 已强制停止 pid ${lock.meta.pid}`);
+      console.log(t().service.pidKilled(lock.meta.pid));
     } else {
-      console.log(`✓ 已停止 pid ${lock.meta.pid}`);
+      console.log(t().service.pidStopped(lock.meta.pid));
     }
   }
 }
@@ -176,7 +163,7 @@ async function confirmStopRuntimeLockProcess(): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const answer = await new Promise<string>((resolve) =>
-      rl.question('是否停止旧进程并继续启动后台服务? [y/N]: ', resolve),
+      rl.question(t().service.confirmReplace, resolve),
     );
     const normalized = answer.trim().toLowerCase();
     return normalized === 'y' || normalized === 'yes';
@@ -242,21 +229,19 @@ async function reportConnectAfter(
     process.exit(1);
   }
 
-  const action = verb === 'started' ? '正在等待 bot 连接...' : '正在等待 bot 重新连接...';
-  console.log(action);
+  const m = t().service;
+  console.log(verb === 'started' ? m.waiting : m.waitingAgain);
 
   const entry = await waitForServiceConnect(appId, profile, beforePids);
   if (entry) {
-    const verbZh = verb === 'started' ? '已启动' : '已重启';
+    const title = verb === 'started' ? m.started : m.restarted;
     const agent = agentDisplay(entry.agentKind);
     console.log(
-      `✓ ${verbZh}  bot: ${entry.botName} (${entry.appId})  agent: ${agent.displayName} (${agent.id})  进程: ${entry.id}`,
+      `${title}  bot: ${entry.botName} (${entry.appId})  agent: ${agent.displayName} (${agent.id})  ${m.process}: ${entry.id}`,
     );
     return;
   }
-  console.warn(`⚠ 已下发指令,但 30 秒内未观察到 bot 连接成功 (${verb})。`);
-  console.warn(`  查看日志: tail -f ${daemonStderrPath(profile)}`);
-  console.warn(`              tail -f ${daemonStdoutPath(profile)}`);
+  console.warn(m.notConnected(daemonStderrPath(profile), daemonStdoutPath(profile)));
 }
 
 /**
@@ -297,18 +282,16 @@ export async function runServiceStart(opts: ServiceStartOptions = {}): Promise<v
 
   // If already running, stop first so start operations don't race.
   if (adapter.isRunning()) {
-    console.log('检测到旧 bot 实例,先停掉再重启...');
+    console.log(t().service.replacingOld);
     const r = await adapter.stop();
     if (!r.ok) {
-      console.warn(`⚠ 停止旧实例时有警告(继续重启):\n${formatServiceStderr(r.stderr)}`);
+      console.warn(t().service.stopWarning(formatServiceStderr(r.stderr)));
     }
     // Stop is async at the OS level (especially launchd) — wait until it
     // really takes effect before start, otherwise some platforms refuse.
     const ok = await adapter.waitUntilStopped();
     if (!ok) {
-      console.error('✗ 旧 bot 实例没有完全停止。请稍后重试,或:');
-      console.error('  unregister  # 强制清除注册');
-      console.error('  start       # 再次启动');
+      console.error(t().service.oldNotStopped);
       process.exit(1);
     }
   }
@@ -330,11 +313,11 @@ export async function runServiceStop(opts: ServiceProfileOptions = {}): Promise<
   const profile = await resolveServiceProfile(opts.profile);
   const adapter = requireAdapter('stop', profile);
   if (!adapter.fileExists()) {
-    console.log('bot 还没在后台运行过,无需停止。');
+    console.log(t().service.notRunning);
     return;
   }
   if (!adapter.isRunning()) {
-    console.log('bot 当前没在后台运行。');
+    console.log(t().service.notRunning);
     return;
   }
 
@@ -349,15 +332,10 @@ export async function runServiceStop(opts: ServiceProfileOptions = {}): Promise<
 
   const r = await adapter.stopAndDisableAutostart();
   if (!r.ok) {
-    console.error(`✗ 停止失败:\n${formatServiceStderr(r.stderr)}`);
+    console.error(t().service.stopFailed(formatServiceStderr(r.stderr)));
     process.exit(1);
   }
-  if (entry) {
-    console.log(`✓ bot ${entry.botName} (${entry.appId}) 已停止运行`);
-  } else {
-    console.log('✓ bot 已停止运行');
-  }
-  console.log('  通过 `start` 可再次重启');
+  console.log(t().service.stopped(entry ? `bot ${entry.botName} (${entry.appId})` : 'bot'));
 }
 
 /**
@@ -370,7 +348,7 @@ export async function runServiceRestart(opts: ServiceProfileOptions = {}): Promi
   const profile = await resolveServiceProfile(opts.profile);
   const adapter = requireAdapter('restart', profile);
   if (!adapter.fileExists()) {
-    console.error('bot 还没在后台运行过。请先运行 `start` 启动。');
+    console.error(t().service.notRunning);
     process.exit(1);
   }
   if (adapter.isRunning()) {
@@ -385,13 +363,11 @@ export async function runServiceStatus(opts: ServiceProfileOptions = {}): Promis
   const profile = await resolveServiceProfile(opts.profile);
   const adapter = requireAdapter('status', profile);
   if (!adapter.fileExists()) {
-    console.log('bot 当前没在后台运行(从未启动过)');
-    console.log('  通过 `start` 启动 bot');
+    console.log(t().service.notRunning);
     return;
   }
   if (!adapter.isRunning()) {
-    console.log('bot 当前没在后台运行');
-    console.log('  通过 `start` 重新启动');
+    console.log(t().service.notRunning);
     return;
   }
 
@@ -403,17 +379,14 @@ export async function runServiceStatus(opts: ServiceProfileOptions = {}): Promis
 
   const { pid, lastExit } = adapter.parseStatus(adapter.describeStatus());
 
-  if (entry) {
-    console.log(`✓ bot ${entry.botName} (${entry.appId}) 正在后台运行`);
-  } else {
-    console.log('✓ bot 正在后台运行');
-  }
-  if (pid) console.log(`  进程 ID: ${pid}`);
-  console.log('  日志:');
+  const m = t().service;
+  console.log(m.running(entry ? `bot ${entry.botName} (${entry.appId})` : 'bot'));
+  if (pid) console.log(m.pid(pid));
+  console.log(m.logs);
   console.log(`    ${daemonStdoutPath(profile)}`);
   console.log(`    ${daemonStderrPath(profile)}`);
   // -1 is launchd's "no meaningful exit recorded" marker; hide it.
-  if (lastExit && lastExit !== '-1') console.log(`  上次退出码: ${lastExit}`);
+  if (lastExit && lastExit !== '-1') console.log(m.lastExit(lastExit));
 }
 
 /**
@@ -427,20 +400,19 @@ export async function runServiceUnregister(opts: ServiceProfileOptions = {}): Pr
   const profile = await resolveServiceProfile(opts.profile);
   const adapter = requireAdapter('unregister', profile);
   if (!adapter.fileExists()) {
-    console.log('bot 还没在后台运行过,无需清理。');
+    console.log(t().service.notRunning);
     return;
   }
   if (adapter.isRunning()) {
     const r = await adapter.stopAndDisableAutostart();
     if (!r.ok) {
-      console.warn(`⚠ 停止 bot 时有警告(继续清理):\n${formatServiceStderr(r.stderr)}`);
+      console.warn(t().service.stopWarning(formatServiceStderr(r.stderr)));
     } else {
-      console.log('✓ 已停止 bot');
+      console.log(t().service.stopped('bot'));
     }
   }
   await adapter.deleteFile();
-  console.log('✓ 已清除后台运行注册');
-  console.log(`  (配置 / 日志 / 会话保留在 ${paths.rootDir})`);
+  console.log(t().service.unregistered(paths.rootDir));
 }
 
 async function resolveServiceProfile(explicitProfile: string | undefined): Promise<string> {
@@ -448,7 +420,7 @@ async function resolveServiceProfile(explicitProfile: string | undefined): Promi
   const root = await loadRootConfig(paths.configFile);
   const profile = (await readActiveProfile(paths.rootDir)) ?? root?.activeProfile;
   if (!profile) {
-    throw new Error('active profile is required for service command; pass --profile <name>');
+    throw new Error(t().service.noProfile);
   }
   if (root && !root.profiles[profile]) throw new Error(`profile not found: ${profile}`);
   return profile;

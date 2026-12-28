@@ -1,206 +1,211 @@
-# lark-bridge-onboarding
+# Nhắn tin cho Claude ngay trong Lark
 
-> **Đây là bản fork của [zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge).** Toàn bộ công lao làm ra bridge thuộc về dự án gốc — phần máy móc bên dưới là của họ, không phải của bản fork này.
->
-> Bản fork chỉ thêm một lớp: hướng dẫn cài đặt cho người không viết code. Nếu bạn dùng terminal thành thạo, **hãy dùng thẳng [bản gốc](https://github.com/zarazhangrui/lark-coding-agent-bridge)** — bạn không cần bản này.
+[English](./README.md) | **Tiếng Việt** | [中文](./README.zh.md)
 
-**Nhắn tin cho Claude Code ngay trong Lark — kể cả khi bạn đang ở ngoài đường.**
+> Nhắn một câu trong Lark, kể cả từ điện thoại, Claude làm việc trên máy tính của bạn rồi trả lời. Không cần biết lập trình.
 
-[English](./README.md) · [中文](./README.zh.md)
+![status](https://img.shields.io/badge/status-active-brightgreen)
+![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows%20(WSL)-blue)
+![license](https://img.shields.io/badge/license-MIT-yellow)
+
+**Mục lục:** [Vì sao nên dùng](#vi-sao) · [Làm được gì](#lam-duoc-gi) · [Cần chuẩn bị](#chuan-bi) · [Cách cài](#cach-cai) · [Gặp trục trặc](#truc-trac) · [Phần kỹ thuật](#ky-thuat)
 
 ---
 
-## 1. Cái này là gì, và khác `lark-cli` chỗ nào?
+<a id="vi-sao"></a>
+## 1. Vì sao nên dùng?
 
-Nếu bạn từng dùng `lark-cli`, đây là chỗ dễ nhầm nhất. Hai thứ **ngược chiều nhau**:
+Bình thường, bạn phải ngồi trước máy tính mới dùng được Claude Code. Có bridge, bạn nhắn cho một con bot trong Lark ở bất cứ đâu, và Claude trên máy tính của bạn sẽ nhận việc.
 
-| | **lark-cli** | **Bridge** (cái này) |
-|---|---|---|
-| Bạn ngồi ở đâu | **Trước máy tính**, gõ terminal | **Trong Lark** — điện thoại cũng được |
-| Lark đóng vai gì | **Đối tượng làm việc** — Claude vươn *ra* sửa Doc, Base, gửi tin | **Bàn phím từ xa** — Lark đẩy lệnh *vào* máy bạn |
-| Máy tính đóng vai gì | Nơi bạn đang ngồi | **Nơi Claude chạy — phải luôn bật** |
-
-Một câu cho dễ nhớ:
-
-> **lark-cli** cho Claude *làm việc trên Lark*.
-> **Bridge** cho bạn *điều khiển Claude từ Lark*.
-
-Vì ngược chiều nhau nên chúng là **hai ứng dụng Lark khác nhau**. Cài cái này không ảnh hưởng cái kia, và bạn không cần bỏ cái nào cả.
-
-**Hai cái dùng chung thì rất mạnh:** bạn nhắn từ điện thoại → bridge đánh thức Claude ở nhà → Claude dùng lark-cli sửa Base giúp bạn.
-
-## 2. ⚠️ Đọc cái này trước khi cài
-
-**Bot chỉ trả lời khi máy tính của bạn đang bật và không ngủ.**
-
-Đây không phải lỗi — mà là chủ ý thiết kế. Bridge **không phải dịch vụ đám mây**: code và file của bạn không rời khỏi máy, token dùng tài khoản của chính bạn, dữ liệu nằm ở local. Cái giá phải trả là **máy phải sống**.
-
-Cụ thể, ba trường hợp đều làm bot ngừng trả lời:
-
-- **Tắt máy** → bot chết.
-- **Máy ngủ / gập nắp MacBook** → bot cũng chết. Đây là cái hay bị bất ngờ nhất.
-- **Mất mạng** → tạm ngừng, nhưng bridge tự kết nối lại khi có mạng.
-
-Tin nhắn gửi lúc máy tắt sẽ **không được xử lý sau** — bật máy lên phải nhắn lại.
-
-**Cách xử lý:**
-
-1. Dùng máy để bàn cắm điện 24/7 (đơn giản nhất, đúng tinh thần nhất).
-2. Nếu dùng laptop: chỉnh máy không ngủ khi cắm sạc. Lưu ý **gập nắp là vẫn ngủ**, trừ khi có màn hình ngoài.
-3. Chạy trên VPS cũng được — nhưng khi đó code của bạn phải nằm trên VPS, và nó không còn là "điều khiển máy của tôi" nữa.
-
-## 3. Cần chuẩn bị gì
-
-| Thứ cần | Bắt buộc? | Thiếu thì sao |
-|---|---|---|
-| **Node.js ≥ 20.12** | ✅ Bắt buộc | Không cài được |
-| **Claude Code (`claude`)** | ✅ **Bắt buộc** | **Bot không chạy** — đây là bộ não |
-| **lark-cli** | ⚠️ Nên có | Bot vẫn chạy, nhưng **không đụng được vào Lark** (không gửi thẻ, không sửa Doc/Base) |
-
-### Claude Code — bắt buộc
-
-Bridge không tự nghĩ. Nó chỉ đánh thức `claude` **đã cài sẵn trên máy bạn**. Kiểm tra:
-
-```bash
-claude --version
+```mermaid
+flowchart LR
+    A["Bạn<br/>nhắn trong Lark"] --> B["Lark Bridge<br/>trên máy tính của bạn"]
+    B --> C["Claude Code<br/>làm việc"]
+    C -. "trả lời trong Lark" .-> A
 ```
 
-Nếu báo `command not found`:
+**Có giống lark-cli không?** Không, hai thứ ngược chiều nhau. [lark-cli](https://github.com/nixthinh-bit/lark-cli-onboarding) để Claude làm việc *trên* Lark khi bạn ngồi trước máy. Bridge để bạn ra việc cho Claude *từ* Lark. Bạn không phải cài lark-cli trước: lệnh cài bên dưới tự thêm những gì bot cần.
 
-```bash
-npm i -g @anthropic-ai/claude-code
-claude auth login
+> ⚠️ **Bot chỉ trả lời khi máy tính của bạn đang bật và không ngủ.** Đây không phải dịch vụ đám mây. Tin gửi lúc máy tắt sẽ không được xử lý sau, bạn cần nhắn lại.
+
+---
+
+<a id="lam-duoc-gi"></a>
+## 2. Làm được gì?
+
+| Mảng | Bạn có thể nhắn |
+|------|-----------------|
+| 📁 File trên máy tính | *"Đọc các file trong Downloads/bao-cao rồi tóm tắt giúp tôi."* |
+| 🖼️ Ảnh và file bạn gửi | Gửi ảnh hoặc file, rồi nhắn *"Chuyển cái này thành bảng."* |
+| 📄 Tài liệu, Base, lịch trên Lark | *"Hôm nay tôi có lịch gì?"* Lần đầu, bot gửi một đường link để bạn cho phép |
+| 💬 Bình luận trong tài liệu Lark | Nhắc tên bot trong bình luận, bot trả lời ngay tại đó |
+| 💻 Code | *"Sửa lỗi trong dự án này và giải thích bạn đã đổi gì."* |
+
+Vài lệnh hay dùng, nhắn thẳng cho bot: `/help` (xem tất cả), `/new` (bắt đầu lại từ đầu), `/stop` (dừng việc đang làm), `/config` (đổi ngôn ngữ, model, quyền).
+
+---
+
+<a id="chuan-bi"></a>
+## 3. Cần chuẩn bị gì?
+
+- [ ] **Tài khoản Claude trả phí** (Pro trở lên)
+- [ ] **Tài khoản Lark**, đã đăng nhập trên điện thoại để quét mã QR
+- [ ] **Máy Mac, Linux hoặc Windows** (Windows cần cài thêm Ubuntu một lần, [xem Bước 1](#cach-cai))
+
+Bạn không phải cài gì trước, cũng không cần App ID.
+
+---
+
+<a id="cach-cai"></a>
+## 4. Cách cài
+
+Một cửa sổ, một lệnh. Bạn chỉ tự làm hai việc: đăng nhập Claude và quét mã QR.
+
+```mermaid
+flowchart LR
+    S1["1. Mở Terminal"] --> S2["2. Dán một lệnh<br/>nhấn Enter"]
+    S2 --> S3["3. Đăng nhập<br/>Claude"]
+    S3 --> S4["4. Quét mã QR<br/>bằng Lark"]
+    S4 --> S5["5. Nhắn tin<br/>cho bot"]
 ```
 
-> **Lưu ý:** cài app **Claude cho máy tính** (Claude.app) là **chưa đủ** — app đó không kèm lệnh `claude`. Phải cài riêng bằng lệnh trên.
+### Bước 1. Mở Terminal
 
-### lark-cli — nên cài trước
+Terminal là cửa sổ để gõ lệnh. Mac có sẵn, còn Windows cần cài thêm Ubuntu một lần.
 
-Bridge có tự cài lark-cli, **nhưng chỉ khi bạn chạy nó ở chế độ tương tác**. Nếu bạn khởi động dạng dịch vụ nền trước, nó **lặng lẽ bỏ qua** và bạn sẽ ngồi thắc mắc sao bot không đụng được vào Lark.
-
-Cài trước thì tránh hẳn được cái bẫy đó:
-
-👉 **[github.com/nixthinh-bit/lark-cli-onboarding](https://github.com/nixthinh-bit/lark-cli-onboarding)** — cài lark-cli, skill, và tự động gia hạn token.
-
-## 4. Cài bridge
-
-```bash
-npm i -g lark-bridge-onboarding
-```
-
-Chỉ vậy thôi. Gói này đã kèm sẵn bản biên dịch bên trong, nên không có bước build, không phải clone gì cả, chạy giống nhau trên macOS, Linux và Windows. Tên lệnh sau khi cài vẫn là `lark-channel-bridge`.
+| | 🍎 Mac | 🪟 Windows |
+|---|--------|------------|
+| **Mở** | Nhấn `Cmd ⌘` + `Space`, gõ `Terminal`, nhấn `Enter` | Nhấn phím `Windows`, gõ `Ubuntu`, nhấn `Enter` |
+| **Dán lệnh** | `Cmd ⌘` + `V` | `Ctrl` + `Shift` + `V`, hoặc bấm chuột phải |
+| **Chạy lệnh** | `Enter` | `Enter` |
 
 <details>
-<summary>Muốn trình cài đặt lo luôn cả Claude Code?</summary>
+<summary>🪟 Windows chưa có Ubuntu? Cài một lần như sau</summary>
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/nixthinh-bit/lark-bridge-onboarding/main/install.sh | bash
-```
+1. Nhấn phím `Windows`, gõ `PowerShell`. Bấm chuột phải vào **Windows PowerShell**, chọn **Run as administrator**.
+2. Dán lệnh này rồi nhấn `Enter`:
+   ```powershell
+   wsl --install
+   ```
+3. Khởi động lại máy.
+4. Nhấn phím `Windows`, gõ `Ubuntu`, nhấn `Enter`. Đặt tên và mật khẩu khi được hỏi.
 
-Kết quả như trên, thêm phần: kiểm tra Node.js → kiểm tra Claude Code (thiếu thì **hỏi** bạn có muốn cài không) → nhắc về lark-cli nếu chưa có. Chỉ chạy trên macOS/Linux (đây là script bash). Muốn giao diện tiếng Anh: thêm `LARK_CHANNEL_LANG=en` vào trước `curl`.
+Cần Windows 11, hoặc Windows 10 bản 2004 trở lên. Lệnh ở Bước 2 dán vào cửa sổ **Ubuntu**, không phải PowerShell.
 
 </details>
 
-> ⚠️ **Nếu bạn đã cài bản gốc của Zara**: hai gói cùng cài ra lệnh `lark-channel-bridge`, và npm không cho gói này đè lên gói kia (sẽ báo lỗi `EEXIST`). Gỡ bản gốc trước: `npm rm -g lark-channel-bridge && npm i -g lark-bridge-onboarding`. Lệnh cài một dòng tự làm bước này cho bạn. Cấu hình trong `~/.lark-channel` được giữ nguyên. Muốn quay về bản gốc: `npm rm -g lark-bridge-onboarding && npm i -g lark-channel-bridge`. Chưa từng nghe tới bản gốc thì cứ bỏ qua đoạn này.
-
-## 5. Chạy lần đầu — quét QR là xong
+### Bước 2. Dán lệnh này
 
 ```bash
-lark-channel-bridge run
+LARK_CHANNEL_LANG=vi bash -c "$(curl -fsSL https://raw.githubusercontent.com/nixthinh-bit/lark-bridge-onboarding/main/install.sh)"
 ```
 
-**Bạn KHÔNG cần vào trang dành cho lập trình viên. KHÔNG cần tự tạo ứng dụng. KHÔNG cần copy App ID hay App Secret.** Trình hướng dẫn lo hết:
+Nhấn `Enter` và cứ để cửa sổ mở. Lệnh này tự cài Node.js, Claude Code, lark-cli và bridge nếu máy chưa có, thứ nào có rồi thì bỏ qua. Lệnh không hỏi mật khẩu máy tính.
 
-1. Terminal hiện ra một **mã QR**.
-2. Mở **app Lark trên điện thoại**, quét mã đó.
-3. Ứng dụng Lark được **tạo tự động**, quyền cũng được điền sẵn.
-4. Xong. Cấu hình lưu vào `~/.lark-channel/config.json`.
+### Bước 3. Đăng nhập Claude
 
-Người quét mã QR **tự động trở thành chủ ứng dụng**, nên bạn nhắn được cho bot ngay từ tin đầu tiên mà không phải chỉnh gì.
+Trình duyệt tự mở ra. Đăng nhập, bấm đồng ý, rồi quay lại đúng cửa sổ cũ. Nếu trang web hiện một mã, hãy copy, dán vào cửa sổ đó và nhấn `Enter`.
 
-Muốn giao diện tiếng Việt (nếu máy bạn đang để tiếng Anh):
+Đã đăng nhập từ trước thì bước này được bỏ qua.
+
+### Bước 4. Quét mã QR
+
+Mã QR hiện ngay trong cửa sổ đó. Mở **Lark trên điện thoại**, quét mã và bấm đồng ý. Không có điện thoại thì mở đường link in ngay dưới mã.
+
+Lark tự tạo bot cho bạn. Nếu được hỏi chọn Lark hay Feishu, chọn bên bạn đang dùng; Feishu là bản dành cho Trung Quốc.
+
+### Bước 5. Nhắn tin cho bot
+
+Thấy chữ **Xong!** thì mở Lark, tìm tên bot và nhắn *"xin chào"*. Trên Mac, bạn đóng cửa sổ được rồi: bot chạy nền và tự bật lại khi bạn đăng nhập vào máy. Trên Windows, hãy để mở một cửa sổ Ubuntu (thu nhỏ cũng được).
+
+### 🔒 Trước khi cho người khác dùng bot
+
+- Ban đầu **chỉ mình bạn** dùng được. Muốn thêm một người: `/invite user @tên`.
+- **Đừng nhắn `/invite group`** nếu chưa chắc. Khi đó mọi người trong nhóm đều có thể bảo Claude đọc, sửa, xoá file trên máy bạn.
+- Bot làm được mọi thứ bạn làm được trên máy này. Muốn giới hạn, xem [các mức quyền](#muc-quyen).
+- Mỗi tin nhắn đều tính vào gói Claude của bạn, giống như khi gõ trong Claude Code. Việc nhẹ thì chọn model nhẹ hơn trong `/config`.
+
+<a id="app-id"></a>
+### Khi nào cần App ID?
+
+**Thường là không bao giờ.** Chỉ cần khi công ty chặn tạo app bằng mã QR. Khi đó:
+
+1. Nhờ admin Lark cấp một app có bot, kèm **App ID** (bắt đầu bằng `cli_`) và **App Secret**. App phải được publish, và mục **Event Subscription** phải chọn **long connection**, nếu không bot sẽ không nhận được tin nào.
+2. Mở một cửa sổ Terminal mới, dán lệnh này với App ID của bạn rồi nhấn `Enter`:
+   ```bash
+   lark-channel-bridge --lang vi start --app-id cli_xxx
+   ```
+3. Dán App Secret khi được hỏi rồi nhấn `Enter`. Lúc dán màn hình không hiện gì, đó là bình thường. App Secret là mật khẩu, đừng gửi cho ai.
+
+---
+
+<a id="truc-trac"></a>
+## 5. Gặp trục trặc?
+
+**Thử cách này trước:** dán lại lệnh ở [Bước 2](#cach-cai). Lệnh bỏ qua bước đã xong, sửa phần còn thiếu và bật lại bot.
+
+| Bạn thấy | Hãy làm |
+|----------|---------|
+| Bot không trả lời | Kiểm tra máy tính đang bật, không ngủ và có mạng. Sau đó dán lại lệnh cài |
+| Bot ngừng khi máy Mac ngủ | System Settings → Battery → Options → bật *Prevent automatic sleeping on power adapter when the display is off*. Gập nắp thì máy vẫn ngủ |
+| Bot ngừng sau khi đóng Ubuntu trên Windows | Để mở một cửa sổ Ubuntu |
+| Mã QR hết hạn | Dán lại lệnh cài để lấy mã mới |
+| Lark không quét được mã | Có thể bạn đang dùng Feishu. Thêm `LARK_BRIDGE_TENANT=feishu ` vào trước lệnh cài |
+| Lark báo không được tạo app | Hỏi admin, hoặc xem [App ID](#app-id) |
+| Không đăng nhập được Claude | Kiểm tra tài khoản Claude có đang ở gói trả phí không |
+| `lark-channel-bridge` báo `command not found` | Mở một cửa sổ Terminal mới |
+| Có dòng chữ tiếng Trung | Bot vẫn chạy bình thường. Nhìn dấu `✓` (tốt) hoặc `✗` (có lỗi) |
+
+**Bật, tắt bot** (trong một cửa sổ Terminal mới):
 
 ```bash
-lark-channel-bridge --lang vi run
+lark-channel-bridge stop        # tắt
+lark-channel-bridge start       # bật
+lark-channel-bridge status      # xem có đang chạy không
+lark-channel-bridge unregister  # tắt hẳn, không tự bật cùng máy nữa
 ```
 
-> **Mã QR mặc định trỏ về Lark bản quốc tế (`larksuite.com`).** Terminal cũng in rõ dòng này ngay trước khi hiện mã, nên bạn biết mình đang quét vào đâu.
->
-> Nếu bạn dùng **Feishu (Trung Quốc)**, chạy `lark-channel-bridge run --tenant feishu`.
->
-> **Công ty bạn chặn tạo ứng dụng?** Một số tổ chức bắt quản trị viên duyệt trước. Nếu bị từ chối, hãy nhờ admin Lark của công ty.
+---
 
-Chạy nền để khỏi phải mở terminal suốt:
+<a id="ky-thuat"></a>
+## 6. Phần kỹ thuật
 
-```bash
-lark-channel-bridge start     # bật chạy nền
-lark-channel-bridge status    # xem còn sống không
-lark-channel-bridge stop      # tắt
-```
+Không cần đọc phần này để sử dụng.
 
-## 6. Chọn model — và giữ gói token 5 giờ
+Đây là bản fork của **[zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge)**. Bridge là công sức của dự án gốc; bản fork này thêm bộ cài, bản dịch và hướng dẫn. Nếu quen dùng terminal, bạn có thể dùng thẳng bản gốc.
 
-Trong Lark, nhắn cho bot:
+### Lệnh cài làm những gì
 
-```
-/config
-```
+| Bước | Chi tiết |
+|------|----------|
+| Node.js | Nếu thiếu hoặc cũ hơn 20.12: tải bản v24 chính thức từ nodejs.org, kiểm tra SHA-256, giải nén vào `~/.local/share/lark-bridge/node` |
+| Claude Code, lark-cli | Cài nếu thiếu |
+| Bridge | `npm i -g lark-bridge-onboarding`. Thay gói gốc `lark-channel-bridge` nếu đang có. Dùng `~/.local` khi thư mục của npm không ghi được |
+| PATH | Thêm các thư mục trên vào `~/.zshrc`, `~/.bash_profile` hoặc `~/.bashrc` |
+| Đăng nhập và bật bot | `claude auth login`, rồi `lark-channel-bridge start` để hiện mã QR và cài dịch vụ chạy nền |
 
-Thẻ hiện ra có ô chọn model: **Opus 4.8 / 4.7, Sonnet 5 / 4.6, Haiku 4.5, Opus Plan**.
+| Biến môi trường | Tác dụng |
+|-----------------|----------|
+| `LARK_CHANNEL_LANG=vi` hoặc `en` | Ngôn ngữ (mặc định theo máy) |
+| `LARK_BRIDGE_TENANT=feishu` | Tạo app trên Feishu (Trung Quốc) |
+| `LARK_BRIDGE_INSTALL_ONLY=1` | Chỉ cài, không đăng nhập hay kết nối |
+| `LARK_BRIDGE_NPM_PREFIX=<thư mục>` | Cài các gói npm vào thư mục này |
 
-**Điều quan trọng cần hiểu về token:** bridge **không tự tiêu token**. Nhưng mỗi tin nhắn bạn gửi qua Lark = **một lượt Claude Code chạy thật** trên máy bạn.
+<a id="muc-quyen"></a>
+### Các mức quyền
 
-- Nếu `claude` đăng nhập bằng **gói thuê bao (Pro/Max)** → mỗi tin **ăn vào đúng cửa sổ 5 giờ** như khi bạn gõ trong terminal. Không có hạn mức riêng.
-- Nếu đăng nhập bằng **API key** → tính tiền theo token, **không có** cửa sổ 5 giờ.
+| Mức | Claude được làm gì trên máy bạn |
+|-----|---------------------------------|
+| `full` (mặc định) | Mọi thứ: đọc, sửa, xoá, chạy lệnh |
+| `workspace` | Tự sửa file trong thư mục làm việc, các việc khác bị hạn chế |
+| `read-only` | Chỉ đọc và lên kế hoạch |
 
-⚠️ Vì giờ bắn lệnh từ điện thoại quá dễ, **bạn sẽ đốt hết cửa sổ 5 giờ nhanh hơn bạn tưởng**. Mẹo: việc nhẹ thì hạ xuống Haiku, để dành Opus cho việc thật sự khó.
+Đổi mức quyền trong `~/.lark-channel/config.json`, mục `permissions`. Cách sửa và tài liệu đầy đủ về lệnh, hồ sơ, phân quyền nằm ở [README tiếng Anh](./README.md#permission-modes).
 
-## 7. 🔒 Siết quyền — làm ngay, đừng để sau
+### Báo lỗi
 
-Mặc định đã khá an toàn: **chỉ mình bạn** (người quét mã QR) dùng được bot.
-
-Nhưng có một cái bẫy:
-
-> **Đừng gõ `/invite group`** trừ khi bạn thật sự hiểu hậu quả.
->
-> Khi một nhóm được cho phép, **MỌI thành viên trong nhóm đó** đều ra lệnh được cho Claude trên máy bạn — đọc file, sửa file, chạy lệnh.
-
-Nên cho từng người một:
-
-```
-/invite user @Tên người đó
-```
-
-Và cân nhắc hạ quyền của bot. Mặc định là `full` (Claude làm gì cũng được trên máy bạn):
-
-| Mức | Claude được làm gì |
-|---|---|
-| `full` | **Mọi thứ** — đọc, sửa, xoá, chạy lệnh (mặc định) |
-| `workspace` | Chỉ sửa trong thư mục làm việc |
-| `read-only` | Chỉ đọc, không sửa gì |
-
-## Gặp lỗi?
-
-| Terminal báo | Nghĩa là | Sửa sao |
-|---|---|---|
-| `Không tìm thấy Claude Code trên máy này` | Chưa cài `claude` (hoặc mới chỉ cài Claude.app) | `npm i -g @anthropic-ai/claude-code` |
-| `Chưa có cấu hình…` | Chưa chạy lần đầu | Chạy `lark-channel-bridge run` trong terminal |
-| Bot không trả lời | Máy ngủ / tắt / daemon chết | `lark-channel-bridge status` |
-| Bot chạy nhưng không đụng được Lark | Thiếu lark-cli | Xem [mục 3](#3-cần-chuẩn-bị-gì) |
-
-Xem thêm: `lark-channel-bridge --help`, và [tài liệu đầy đủ (tiếng Anh)](./README.md).
-
-## Bản fork này thêm gì
-
-| Phần | Của ai |
-|---|---|
-| Toàn bộ engine — kênh Lark, thẻ, adapter Claude/Codex, wizard QR, phiên, phân quyền | **Dự án gốc**: [zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge) |
-| Hướng dẫn song ngữ, dịch phần cài đặt sang Việt/Anh | Bản fork này |
-
-**Bị lỗi ở bản thân bridge → báo về [dự án gốc](https://github.com/zarazhangrui/lark-coding-agent-bridge/issues).** Chỉ mở issue ở repo này nếu lỗi nằm ở phần hướng dẫn hoặc bản dịch.
-
-> **Chưa xong:** giao diện **trong Lark** (thẻ `/config`, `/help`…) **vẫn còn tiếng Trung** — đang làm. Hiện tại chỉ phần cài đặt trong terminal là đã có tiếng Việt.
+Lỗi của bộ cài, bản dịch hoặc hướng dẫn: mở issue ở repo này. Lỗi của bản thân bridge: báo về [dự án gốc](https://github.com/zarazhangrui/lark-coding-agent-bridge/issues).
 
 ## Giấy phép
 
-[MIT](./LICENSE) — giống bản gốc. Dòng bản quyền gốc được giữ nguyên vẹn.
+[MIT](./LICENSE), giống bản gốc. Dòng bản quyền gốc được giữ nguyên.
