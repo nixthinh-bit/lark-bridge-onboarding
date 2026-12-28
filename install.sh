@@ -312,6 +312,12 @@ main() {
       [mM]*)
         # The old bot's settings are archived under ~/.lark-channel, not deleted.
         "$BIN" --lang "$LANG_SEL" unregister --profile "$profile" >/dev/null 2>&1 </dev/null || true
+        # With the settings page on, one shared service runs every bot and holds
+        # the old one's lock. Stop it here and bring it back with the new bot.
+        if [ -f "$(dirname "$CONFIG_FILE")/ui-autostart.json" ]; then
+          "$BIN" --lang "$LANG_SEL" unregister --web-ui >/dev/null 2>&1 </dev/null || true
+          start_args="$start_args --web-ui"
+        fi
         for try in 1 2 3 4 5; do
           "$BIN" --lang "$LANG_SEL" profile remove "$profile" >/dev/null 2>&1 </dev/null && break
           [ "$try" -lt 5 ] || die "$(m 'Bot cũ vẫn đang chạy ở một cửa sổ khác. Đóng cửa sổ đó lại.' 'The old bot is still running in another window. Close that window.')"
@@ -359,6 +365,10 @@ main() {
   printf '   %s\n   %s\n' "$(m 'Mở khung chat với bot bằng đường link này, rồi nhắn "xin chào":' 'Open the chat with this link, then say "hello":')" "$chat_url"
   printf '   %s\n' "$(m 'Trên điện thoại: gõ tên bot vào ô tìm kiếm của Lark.' 'On your phone: type the bot name into Lark search.')"
   if [ "$(uname -s)" = Darwin ]; then open "$chat_url" >/dev/null 2>&1 || true; fi
+  # Older published versions do not have the settings page yet.
+  if "$BIN" --help 2>/dev/null | grep -q '^  ui '; then
+    printf '\n   %s\n   %s\n' "$(m 'Muốn đổi cài đặt hoặc thêm bot bằng trang web? Mở cửa sổ Terminal mới và gõ:' 'Want to change settings or add a bot from a web page? In a new Terminal window, type:')" 'lark-channel-bridge ui'
+  fi
   printf '\n%s⚠  %s%s\n' "$YELLOW" "$(m 'Bot chỉ trả lời khi máy tính này đang bật và không ngủ.' 'The bot only answers while this computer is on and awake.')" "$R"
   if is_wsl; then
     printf '   %s\n' "$(m 'Trên Windows, hãy để mở ít nhất một cửa sổ Ubuntu (thu nhỏ cũng được).' 'On Windows, keep at least one Ubuntu window open (minimized is fine).')"

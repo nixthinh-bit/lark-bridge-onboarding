@@ -120,6 +120,19 @@ Cài xong, cửa sổ hiện **tên bot** và một đường link. Mở link đ
 
 Trên Mac, bạn đóng cửa sổ được rồi: bot chạy nền và tự bật lại khi bạn đăng nhập vào máy. Trên Windows, hãy để mở một cửa sổ Ubuntu (thu nhỏ cũng được).
 
+<a id="trang-cai-dat"></a>
+### Đổi cài đặt bằng trang web
+
+Mở một cửa sổ Terminal mới (trên Windows là Ubuntu), dán lệnh này rồi nhấn `Enter`:
+
+```bash
+lark-channel-bridge ui
+```
+
+Trình duyệt mở ra trang cài đặt bằng tiếng Việt. Nếu trang không tự mở, copy địa chỉ in trong cửa sổ và dán vào trình duyệt. Ở đó bạn bật, tắt bot, tạo thêm bot bằng mã QR, chọn ai được nhắn cho bot và đổi mức quyền mà không cần gõ lệnh.
+
+Trang này chỉ mở được trên chính máy đang chạy bot. Địa chỉ trang có kèm mã truy cập, đừng gửi cho ai.
+
 ### 🔒 Trước khi cho người khác dùng bot
 
 - Ban đầu **chỉ mình bạn** dùng được. Muốn thêm một người: `/invite user @tên`.
@@ -159,7 +172,7 @@ Trên Mac, bạn đóng cửa sổ được rồi: bot chạy nền và tự b�
 | `lark-channel-bridge` báo `command not found` | Mở một cửa sổ Terminal mới |
 | Có dòng chữ tiếng Trung | Bot vẫn chạy bình thường. Nhìn dấu `✓` (tốt) hoặc `✗` (có lỗi) |
 
-**Bật, tắt bot** (trong một cửa sổ Terminal mới):
+**Bật, tắt bot:** dùng [trang cài đặt](#trang-cai-dat), hoặc gõ lệnh trong một cửa sổ Terminal mới:
 
 ```bash
 lark-channel-bridge stop        # tắt
@@ -203,7 +216,7 @@ Không cần đọc phần này để sử dụng.
 | `workspace` | Tự sửa file trong thư mục làm việc, các việc khác bị hạn chế |
 | `read-only` | Chỉ đọc và lên kế hoạch |
 
-Đổi mức quyền trong `~/.lark-channel/config.json`, mục `permissions`. Cách sửa và tài liệu đầy đủ về lệnh, hồ sơ, phân quyền nằm ở [README tiếng Anh](./README.md#permission-modes).
+Đổi mức quyền trong [trang cài đặt](#trang-cai-dat), hoặc trong `~/.lark-channel/config.json`, mục `permissions`. Cách sửa và tài liệu đầy đủ về lệnh, hồ sơ, phân quyền nằm ở [README tiếng Anh](./README.md#permission-modes).
 
 ### Báo lỗi
 

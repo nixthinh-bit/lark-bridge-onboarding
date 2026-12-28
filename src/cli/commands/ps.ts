@@ -1,4 +1,6 @@
 import { t } from '../../i18n';
+import { SUPERVISOR_SERVICE_ID } from '../../daemon/paths';
+import { getServiceAdapter } from '../../daemon/service-adapter';
 import { readAndPrune, resolveTarget, isAlive } from '../../runtime/registry';
 import type { ProcessEntry } from '../../runtime/registry';
 
@@ -43,6 +45,14 @@ export async function runKillCli(target: string | undefined): Promise<void> {
     console.error(t().service.killNotFound(target));
     process.exit(1);
   }
+  const owner = findOwningService(entry);
+  if (owner) {
+    console.error(
+      t().webUi.killManaged(entry.id, entry.pid, owner.platformName, owner.stopHint, owner.restartHint),
+    );
+    process.exit(1);
+  }
+
   let result: StopProcessEntryResult;
   try {
     result = await stopProcessEntry(entry);
@@ -52,6 +62,36 @@ export async function runKillCli(target: string | undefined): Promise<void> {
   }
 
   console.log(result === 'killed' ? t().service.pidKilled(entry.pid) : t().service.botClosed(entry.id));
+}
+
+/**
+ * Detect that a registry entry IS the process an OS service manager owns.
+ *
+ * launchd (KeepAlive) / systemd (Restart) / Task Scheduler treat a SIGTERM'd
+ * daemon as a crash and respawn it within seconds, on a fresh pid — so a plain
+ * `kill` reports "✓ 已关闭" and the bot is back before the user can blink.
+ * Both service shapes are checked: the machine-wide supervisor (whose pid is
+ * shared by every profile it hosts in-process) and a classic per-profile one.
+ */
+function findOwningService(
+  entry: ProcessEntry,
+): { platformName: string; stopHint: string; restartHint: string } | undefined {
+  const candidates = [
+    { serviceId: SUPERVISOR_SERVICE_ID, flag: '--web-ui' },
+    { serviceId: entry.profileName, flag: `--profile ${entry.profileName}` },
+  ];
+  for (const { serviceId, flag } of candidates) {
+    const adapter = getServiceAdapter(serviceId);
+    if (!adapter?.fileExists() || !adapter.isRunning()) continue;
+    const { pid } = adapter.parseStatus(adapter.describeStatus());
+    if (!pid || Number(pid) !== entry.pid) continue;
+    return {
+      platformName: adapter.platformName,
+      stopHint: `lark-channel-bridge stop ${flag}`,
+      restartHint: `lark-channel-bridge restart ${flag}`,
+    };
+  }
+  return undefined;
 }
 
 export type StopProcessEntryResult = 'terminated' | 'killed';

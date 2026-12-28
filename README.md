@@ -120,6 +120,19 @@ At the end, the window shows the **bot's name** and a link. Open the link to go 
 
 On a Mac you can now close the window; the bot runs in the background and comes back when you sign in to the computer. On Windows, keep one Ubuntu window open (minimized is fine).
 
+<a id="settings-page"></a>
+### Change settings from a web page
+
+Open a new Terminal window (Ubuntu on Windows), paste this and press `Enter`:
+
+```bash
+lark-channel-bridge ui
+```
+
+Your browser opens a settings page. If it doesn't, copy the address printed in the window into your browser. There you can turn bots on and off, create another bot with a QR code, choose who may message it, and change its access level, all without typing commands.
+
+The page only opens on the computer that runs the bot. Its address includes an access code, so don't share it.
+
 ### 🔒 Before you share the bot
 
 - **Only you can use it** at first. To add one person: `/invite user @name`.
@@ -159,7 +172,7 @@ On a Mac you can now close the window; the bot runs in the background and comes 
 | `command not found` for `lark-channel-bridge` | Open a new Terminal window |
 | Some lines appear in Chinese | The bot still works. Look for `✓` (good) or `✗` (problem) |
 
-**Turn the bot on and off** (in a new Terminal window):
+**Turn the bot on and off:** use the [settings page](#settings-page), or type a command in a new Terminal window:
 
 ```bash
 lark-channel-bridge stop        # turn off
@@ -257,6 +270,22 @@ Platform mapping:
 
 Daemon logs are under `~/.lark-channel/profiles/<profile>/logs/daemon/`.
 
+#### Web console service
+
+`lark-channel-bridge ui` opens the local web console and starts it first if needed. The console is hosted by one machine-wide service that runs every bot in a single process:
+
+```bash
+lark-channel-bridge ui [--print]          # open the page; --print only prints its address
+lark-channel-bridge start --web-ui        # same service, without opening a browser
+lark-channel-bridge stop --web-ui
+lark-channel-bridge unregister --web-ui
+```
+
+- Starting it moves the active bot over from its per-profile service, so the two never compete for the same Lark app. Plain `start`, `stop` and `status` then act on the shared service.
+- To go back, run `unregister --web-ui`, then `start --profile <name>`.
+- Bots turned on in the page are listed in `~/.lark-channel/ui-autostart.json` and come back after a reboot.
+- The page listens on `127.0.0.1` only, on a random port, and needs the token in its address.
+
 #### Multiple profiles: Claude and Codex
 
 By default, the bridge starts with the currently selected profile. Use `profile use <name>` to change it. Each profile keeps its own app credentials, sessions, working directories, and logs. Create multiple profiles only when you need to connect multiple PersonalAgent apps, or run Claude and Codex as separate bots:
@@ -280,6 +309,7 @@ lark-channel-bridge status --profile codex
 ```text
 lark-channel-bridge run [--profile <name>] [--agent claude|codex] [--workspace <path>] [-c <config>]
 lark-channel-bridge migrate [--profile <name>] [--agent claude|codex]
+lark-channel-bridge ui [--print]
 lark-channel-bridge ps
 lark-channel-bridge kill <id|#>
 lark-channel-bridge --help

@@ -1,9 +1,10 @@
 import { isComplete } from '../../config/schema';
 import { t } from '../../i18n';
 import { createInterface } from 'node:readline';
+import { resolveAppPaths } from '../../config/app-paths';
 import { paths } from '../../config/paths';
 import { loadRootConfig, readActiveProfile } from '../../config/profile-store';
-import { daemonStderrPath, daemonStdoutPath } from '../../daemon/paths';
+import { daemonStderrPath, daemonStdoutPath, SUPERVISOR_SERVICE_ID } from '../../daemon/paths';
 import {
   getServiceAdapter,
   type ServiceAdapter,
@@ -13,6 +14,7 @@ import {
   materializeEnvSecretForService,
   resolveProfileRuntime,
 } from '../../runtime/profile-runtime';
+import { setAutostart } from '../../runtime/autostart';
 import { readAndPrune, type ProcessEntry } from '../../runtime/registry';
 import { checkRuntimeLock, type RuntimeLockMeta } from '../../runtime/locks';
 import { preFlightChecks } from '../preflight';
@@ -28,20 +30,72 @@ export interface ServiceStartOptions {
   tenant?: string;
   /** Skip lark-cli auto-install + bind during `start`. */
   skipCheckLarkCli?: boolean;
+  /** Install the supervisor+console service (`run --web-ui`) instead of a
+   * single-profile service. */
+  webUi?: boolean;
   confirmStopRuntimeLockProcess?: (meta: RuntimeLockMeta) => boolean | Promise<boolean>;
   stopRuntimeLockProcess?: (meta: RuntimeLockMeta) => StopProcessEntryResult | Promise<StopProcessEntryResult>;
 }
 
 export interface ServiceProfileOptions {
   profile?: string;
+  /** Target the machine-wide supervisor service instead of a per-profile one. */
+  webUi?: boolean;
+}
+
+/** CLI args a classic per-profile daemon launches with. Pinning `--profile`
+ * keeps the service tied to its profile even if the active profile changes. */
+function classicRunArgs(profile: string): string[] {
+  return ['run', '--profile', profile];
+}
+
+/** CLI args the supervisor+console daemon launches with. */
+const WEB_UI_RUN_ARGS = ['run', '--web-ui'];
+
+/**
+ * Resolve which OS service a lifecycle command (stop/restart/status/unregister)
+ * targets: the machine-wide supervisor service (`--web-ui`) or a per-profile
+ * classic one. `profile` is only set in the classic case (for botName lookup).
+ */
+async function resolveServiceTarget(
+  opts: ServiceProfileOptions,
+): Promise<{ serviceId: string; profile?: string; webUi: boolean }> {
+  if (opts.webUi) return { serviceId: SUPERVISOR_SERVICE_ID, webUi: true };
+  const profile = await resolveServiceProfile(opts.profile);
+  // `start --web-ui` installs ONE supervisor-keyed service that hosts every
+  // profile in a single process — there is no per-profile service to act on.
+  // Without this fallback, a plain `stop` looks up a service that was never
+  // installed and cheerfully reports "还没在后台运行过" while the supervisor
+  // (and this profile inside it) is very much running, and launchd's KeepAlive
+  // keeps respawning it after every `kill`. An explicit `--profile` is left
+  // alone: the user asked for that per-profile service, not the machine-wide one.
+  if (!opts.profile && !serviceFileExists(profile) && serviceFileExists(SUPERVISOR_SERVICE_ID)) {
+    return { serviceId: SUPERVISOR_SERVICE_ID, webUi: true };
+  }
+  return { serviceId: profile, profile, webUi: false };
+}
+
+/** Whether this platform has a service definition on disk for `serviceId`. */
+function serviceFileExists(serviceId: string): boolean {
+  return getServiceAdapter(serviceId)?.fileExists() ?? false;
+}
+
+/** Find the live registry entry (with botName) for a classic profile, if any. */
+async function lookupProfileEntry(profile: string): Promise<ProcessEntry | undefined> {
+  const runtime = await maybeResolveProfileRuntime(profile);
+  const appId = runtime?.cfg.accounts?.app?.id;
+  if (!appId) return undefined;
+  return readAndPrune().find(
+    (e) => e.appId === appId && e.profileName === profile && Boolean(e.botName),
+  );
 }
 
 /**
  * Resolve the adapter for the current platform, or exit with a helpful
  * message. All service-level commands gate on this.
  */
-function requireAdapter(cmdName: string, profile: string): ServiceAdapter {
-  const adapter = getServiceAdapter(profile);
+function requireAdapter(cmdName: string, serviceId: string, runArgs?: string[]): ServiceAdapter {
+  const adapter = getServiceAdapter(serviceId, runArgs);
   if (!adapter) {
     console.error(t().service.unsupported(cmdName));
     process.exit(1);
@@ -214,6 +268,7 @@ async function reportConnectAfter(
   verb: 'started' | 'restarted',
   profile: string,
   fn: () => ServiceResultLike,
+  opts: { logId?: string; failureHint?: string } = {},
 ): Promise<void> {
   const { cfg } = await resolveProfileRuntime({ profile, allowBootstrap: false });
   const appId = cfg.accounts?.app?.id ?? '';
@@ -226,6 +281,7 @@ async function reportConnectAfter(
   const r = await fn();
   if (!r.ok) {
     printServiceFailure(verb, r.stderr);
+    if (opts.failureHint) console.error(`\n${opts.failureHint}`);
     process.exit(1);
   }
 
@@ -241,7 +297,8 @@ async function reportConnectAfter(
     );
     return;
   }
-  console.warn(m.notConnected(daemonStderrPath(profile), daemonStdoutPath(profile)));
+  const logId = opts.logId ?? profile;
+  console.warn(m.notConnected(daemonStderrPath(logId), daemonStdoutPath(logId)));
 }
 
 /**
@@ -252,8 +309,22 @@ async function reportConnectAfter(
  * they've switched runtime versions or updated their PATH since last install.
  */
 export async function runServiceStart(opts: ServiceStartOptions = {}): Promise<void> {
+  if (opts.webUi) {
+    await runServiceStartWebUi(opts);
+    return;
+  }
+  // Once the web page has taken over, a plain `start` (also what the installer
+  // runs again) means "restart that". A second, per-bot service would fight it
+  // for the same Lark app. Naming a profile still gets that bot its own service.
+  if (!opts.profile && serviceFileExists(SUPERVISOR_SERVICE_ID)) {
+    const active = await resolveServiceProfile(undefined).catch(() => undefined);
+    if (!active || !serviceFileExists(active)) {
+      await runServiceStartWebUi(opts);
+      return;
+    }
+  }
   const { profile, cfg, profileConfig, appPaths, configPath } = await ensureBridgeConfigured(opts);
-  const adapter = requireAdapter('start', profile);
+  const adapter = requireAdapter('start', profile, classicRunArgs(profile));
   await assertLockNotHeldByAnotherRuntime('profile', appPaths.profileLockFile, adapter, opts);
   await assertLockNotHeldByAnotherRuntime('app', appPaths.appLockFile(cfg.accounts.app.id), adapter, opts);
   const materializedEnvSecret = await materializeEnvSecretForService({ profile });
@@ -300,40 +371,125 @@ export async function runServiceStart(opts: ServiceStartOptions = {}): Promise<v
 }
 
 /**
+ * `bridge start --web-ui` — install + start the machine-wide supervisor+console
+ * service. The daemon runs `run --web-ui`, which hosts every profile in one
+ * process and serves the local web console. We preflight the active profile in
+ * this TTY (the daemon's own run is non-interactive), install a single
+ * supervisor-keyed service, then wait for the active profile to connect as a
+ * health signal.
+ *
+ * Note: unlike classic start, we do NOT block on per-profile/app runtime locks
+ * — the supervisor tolerates an individual profile failing to come online and
+ * simply shows it offline in the console.
+ */
+async function runServiceStartWebUi(opts: ServiceStartOptions): Promise<void> {
+  const { profile, cfg, profileConfig, appPaths, configPath } = await ensureBridgeConfigured(opts);
+  const adapter = requireAdapter('start', SUPERVISOR_SERVICE_ID, WEB_UI_RUN_ARGS);
+  await materializeEnvSecretForService({ profile });
+  const bridgeConfig = (await resolveProfileRuntime({ profile, allowBootstrap: false })).cfg;
+
+  // Same lark-cli check as classic `start`, in this TTY, before writing the
+  // service file — the daemon's own preflight would be non-TTY and skip installs.
+  await preFlightChecks({
+    skipCheckLarkCli: opts.skipCheckLarkCli,
+    bridgeConfig,
+    profileConfig,
+    appPaths,
+    larkChannel: {
+      profile: appPaths.profile,
+      rootDir: appPaths.rootDir,
+      configPath,
+      larkCliConfigDir: appPaths.larkCliConfigDir,
+      larkCliSourceConfigFile: appPaths.larkCliSourceConfigFile,
+    },
+  });
+
+  await retireClassicService(profile);
+  await setAutostart(appPaths.hostAutostartFile, profile, true);
+  await adapter.install();
+
+  if (adapter.isRunning()) {
+    console.log(t().service.replacingOld);
+    const r = await adapter.stop();
+    if (!r.ok) {
+      console.warn(t().service.stopWarning(formatServiceStderr(r.stderr)));
+    }
+    const ok = await adapter.waitUntilStopped();
+    if (!ok) {
+      console.error(t().webUi.oldNotStopped);
+      process.exit(1);
+    }
+  }
+
+  await reportConnectAfter('started', profile, adapter.start, {
+    logId: SUPERVISOR_SERVICE_ID,
+    failureHint: t().webUi.foregroundHint,
+  });
+  console.log(t().webUi.openHint);
+}
+
+/**
+ * Hand the active bot from its own service to the web-page service. Both would
+ * hold the same Lark app, and the old one restarts itself, so it has to go.
+ * Settings and sessions live in ~/.lark-channel and are not touched.
+ */
+async function retireClassicService(profile: string): Promise<void> {
+  const classic = getServiceAdapter(profile);
+  if (!classic?.fileExists()) return;
+  console.log(t().webUi.switching);
+  if (classic.isRunning()) {
+    const r = await classic.stopAndDisableAutostart();
+    if (!r.ok) console.warn(t().service.stopWarning(formatServiceStderr(r.stderr)));
+    if (!(await classic.waitUntilStopped())) {
+      console.error(t().service.oldNotStopped);
+      process.exit(1);
+    }
+  }
+  await classic.deleteFile();
+}
+
+/**
  * `bridge stop` — stop AND prevent auto-restart on next boot.
  *
  * Uses stopAndDisableAutostart so the semantics match on both platforms:
- *  - launchd: bootout (removes from launchd; KeepAlive / RunAtLoad off)
+ *  - launchd: bootout + `launchctl disable` (bootout alone is session-scoped:
+ *    the plist's RunAtLoad would bring the daemon back at the next login)
  *  - systemd: `disable --now` (stop + remove autostart symlinks)
  *
  * If the user just wants to bounce the service (keep autostart),
  * `restart` is the right command.
  */
 export async function runServiceStop(opts: ServiceProfileOptions = {}): Promise<void> {
-  const profile = await resolveServiceProfile(opts.profile);
-  const adapter = requireAdapter('stop', profile);
+  const { serviceId, profile, webUi } = await resolveServiceTarget(opts);
+  const adapter = requireAdapter('stop', serviceId);
   if (!adapter.fileExists()) {
-    console.log(t().service.notRunning);
+    console.log(webUi ? t().webUi.notRunning : t().service.notRunning);
     return;
   }
   if (!adapter.isRunning()) {
-    console.log(t().service.notRunning);
+    // Not running now, but the registration may still carry login-time
+    // autostart (launchd RunAtLoad / systemd WantedBy) — which is exactly how
+    // a "stopped" daemon comes back on its own. Make `stop` mean stopped.
+    const r = await adapter.disableAutostart();
+    console.log(webUi ? t().webUi.notRunning : t().service.notRunning);
+    if (r.ok) console.log(t().webUi.autostartOff);
     return;
   }
 
   // Snapshot bot info BEFORE stop so the success message can name
   // exactly which bot got stopped. Reading after would race the
-  // unregisterSync the daemon fires on shutdown.
-  const runtime = await maybeResolveProfileRuntime(profile);
-  const appId = runtime?.cfg.accounts?.app?.id;
-  const entry = appId
-    ? readAndPrune().find((e) => e.appId === appId && e.profileName === profile && Boolean(e.botName))
-    : undefined;
+  // unregisterSync the daemon fires on shutdown. (Classic mode only —
+  // the supervisor hosts many bots, so there's no single name.)
+  const entry = !webUi && profile ? await lookupProfileEntry(profile) : undefined;
 
   const r = await adapter.stopAndDisableAutostart();
   if (!r.ok) {
     console.error(t().service.stopFailed(formatServiceStderr(r.stderr)));
     process.exit(1);
+  }
+  if (webUi) {
+    console.log(t().webUi.stopped);
+    return;
   }
   console.log(t().service.stopped(entry ? `bot ${entry.botName} (${entry.appId})` : 'bot'));
 }
@@ -345,46 +501,60 @@ export async function runServiceStop(opts: ServiceProfileOptions = {}): Promise<
  * `start` and goes through the full install + start path.
  */
 export async function runServiceRestart(opts: ServiceProfileOptions = {}): Promise<void> {
-  const profile = await resolveServiceProfile(opts.profile);
-  const adapter = requireAdapter('restart', profile);
+  const { serviceId, webUi } = await resolveServiceTarget(opts);
+  const adapter = requireAdapter(
+    'restart',
+    serviceId,
+    webUi ? WEB_UI_RUN_ARGS : classicRunArgs(serviceId),
+  );
   if (!adapter.fileExists()) {
-    console.error(t().service.notRunning);
+    console.error(webUi ? t().webUi.notRunning : t().service.notRunning);
     process.exit(1);
   }
+  // Health-check waits on a profile connecting: classic → the service's own
+  // profile; web-ui → the active profile, which is made sure to be among those
+  // the supervisor brings online.
+  const waitProfile = webUi ? await resolveServiceProfile(undefined) : serviceId;
+  const report = { logId: serviceId };
+  if (webUi) await setAutostart(resolveAppPaths({ rootDir: paths.rootDir }).hostAutostartFile, waitProfile, true);
   if (adapter.isRunning()) {
-    await reportConnectAfter('restarted', profile, adapter.restart);
+    await reportConnectAfter('restarted', waitProfile, adapter.restart, report);
     return;
   }
-  await reportConnectAfter('started', profile, adapter.start);
+  await reportConnectAfter('started', waitProfile, adapter.start, report);
 }
 
 /** `bridge status` — report whether the daemon is running, with pid + log paths. */
 export async function runServiceStatus(opts: ServiceProfileOptions = {}): Promise<void> {
-  const profile = await resolveServiceProfile(opts.profile);
-  const adapter = requireAdapter('status', profile);
+  const { serviceId, profile, webUi } = await resolveServiceTarget(opts);
+  const adapter = requireAdapter('status', serviceId);
   if (!adapter.fileExists()) {
-    console.log(t().service.notRunning);
+    console.log(webUi ? t().webUi.notRunning : t().service.notRunning);
     return;
   }
   if (!adapter.isRunning()) {
-    console.log(t().service.notRunning);
+    console.log(webUi ? t().webUi.notRunning : t().service.notRunning);
     return;
   }
 
-  const runtime = await maybeResolveProfileRuntime(profile);
-  const appId = runtime?.cfg.accounts?.app?.id;
-  const entry = appId
-    ? readAndPrune().find((e) => e.appId === appId && e.profileName === profile && Boolean(e.botName))
-    : undefined;
+  const entry = !webUi && profile ? await lookupProfileEntry(profile) : undefined;
 
   const { pid, lastExit } = adapter.parseStatus(adapter.describeStatus());
 
   const m = t().service;
-  console.log(m.running(entry ? `bot ${entry.botName} (${entry.appId})` : 'bot'));
+  if (webUi) {
+    console.log(t().webUi.running);
+    const online = readAndPrune().filter((e) => Boolean(e.botName));
+    if (online.length) {
+      console.log(t().webUi.onlineBots(online.map((e) => e.botName).join(', ')));
+    }
+  } else {
+    console.log(m.running(entry ? `bot ${entry.botName} (${entry.appId})` : 'bot'));
+  }
   if (pid) console.log(m.pid(pid));
   console.log(m.logs);
-  console.log(`    ${daemonStdoutPath(profile)}`);
-  console.log(`    ${daemonStderrPath(profile)}`);
+  console.log(`    ${daemonStdoutPath(serviceId)}`);
+  console.log(`    ${daemonStderrPath(serviceId)}`);
   // -1 is launchd's "no meaningful exit recorded" marker; hide it.
   if (lastExit && lastExit !== '-1') console.log(m.lastExit(lastExit));
 }
@@ -397,10 +567,10 @@ export async function runServiceStatus(opts: ServiceProfileOptions = {}): Promis
  * logs etc) — that's the user's data, not service-manager hooks.
  */
 export async function runServiceUnregister(opts: ServiceProfileOptions = {}): Promise<void> {
-  const profile = await resolveServiceProfile(opts.profile);
-  const adapter = requireAdapter('unregister', profile);
+  const { serviceId, webUi } = await resolveServiceTarget(opts);
+  const adapter = requireAdapter('unregister', serviceId);
   if (!adapter.fileExists()) {
-    console.log(t().service.notRunning);
+    console.log(webUi ? t().webUi.notRunning : t().service.notRunning);
     return;
   }
   if (adapter.isRunning()) {
@@ -408,7 +578,7 @@ export async function runServiceUnregister(opts: ServiceProfileOptions = {}): Pr
     if (!r.ok) {
       console.warn(t().service.stopWarning(formatServiceStderr(r.stderr)));
     } else {
-      console.log(t().service.stopped('bot'));
+      console.log(webUi ? t().webUi.stopped : t().service.stopped('bot'));
     }
   }
   await adapter.deleteFile();

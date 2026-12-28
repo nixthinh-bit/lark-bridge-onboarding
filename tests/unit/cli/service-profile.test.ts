@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   readAndPrune: vi.fn(),
   checkRuntimeLock: vi.fn(),
   stopProcessEntry: vi.fn(),
+  setAutostart: vi.fn(),
   readActiveProfile: vi.fn(),
   loadRootConfig: vi.fn(),
 }));
@@ -30,6 +31,10 @@ vi.mock('../../../src/runtime/registry', () => ({
 
 vi.mock('../../../src/runtime/locks', () => ({
   checkRuntimeLock: mocks.checkRuntimeLock,
+}));
+
+vi.mock('../../../src/runtime/autostart', () => ({
+  setAutostart: mocks.setAutostart,
 }));
 
 vi.mock('../../../src/cli/commands/ps', () => ({
@@ -52,13 +57,14 @@ vi.mock('../../../src/config/paths', () => ({
 vi.mock('../../../src/daemon/paths', () => ({
   daemonStdoutPath: (profile: string) => `/tmp/lark-channel-home/profiles/${profile}/logs/daemon/stdout.log`,
   daemonStderrPath: (profile: string) => `/tmp/lark-channel-home/profiles/${profile}/logs/daemon/stderr.log`,
+  SUPERVISOR_SERVICE_ID: 'supervisor',
 }));
 
 vi.mock('../../../src/cli/preflight', () => ({
   preFlightChecks: mocks.preFlightChecks,
 }));
 
-const { runServiceStart, runServiceStatus, runServiceUnregister } = await import('../../../src/cli/commands/service');
+const { runServiceStart, runServiceStatus, runServiceStop, runServiceUnregister } = await import('../../../src/cli/commands/service');
 
 describe('profile-aware service commands', () => {
   beforeEach(() => {
@@ -72,6 +78,7 @@ describe('profile-aware service commands', () => {
       start: vi.fn(() => ({ ok: true, stderr: '' })),
       stop: vi.fn(() => ({ ok: true, stderr: '' })),
       stopAndDisableAutostart: vi.fn(() => ({ ok: true, stderr: '' })),
+      disableAutostart: vi.fn(() => ({ ok: true, stderr: '' })),
       restart: vi.fn(() => ({ ok: true, stderr: '' })),
       waitUntilStopped: vi.fn(async () => true),
       deleteFile: vi.fn(async () => {}),
@@ -132,7 +139,8 @@ describe('profile-aware service commands', () => {
 
     await runServiceStart({ profile: 'codex-dev', skipCheckLarkCli: true });
 
-    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('codex-dev');
+    // Classic per-profile service pins `run --profile <profile>`.
+    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('codex-dev', ['run', '--profile', 'codex-dev']);
     expect(mocks.resolveProfileRuntime).toHaveBeenNthCalledWith(1, expect.objectContaining({
       profile: 'codex-dev',
       agent: undefined,
@@ -467,7 +475,7 @@ describe('profile-aware service commands', () => {
       profile: 'claude',
       allowBootstrap: false,
     });
-    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('claude');
+    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('claude', ['run', '--profile', 'claude']);
     expect(mocks.materializeEnvSecretForService).toHaveBeenCalledWith({ profile: 'claude' });
     expect(mocks.adapter.install).toHaveBeenCalled();
     expect(mocks.adapter.start).toHaveBeenCalled();
@@ -478,11 +486,110 @@ describe('profile-aware service commands', () => {
     (mocks.adapter.fileExists as ReturnType<typeof vi.fn>).mockReturnValue(false);
 
     await runServiceStatus();
-    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('codex-dev');
+    // Lifecycle commands (status/stop/restart/unregister) don't install, so
+    // they pass no runArgs.
+    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('codex-dev', undefined);
 
     mocks.readActiveProfile.mockResolvedValue(undefined);
     mocks.loadRootConfig.mockResolvedValue(undefined);
     await expect(runServiceStatus()).rejects.toThrow('lark-channel-bridge start');
+  });
+
+  it('falls back to the supervisor service when the active profile has no service of its own', async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      lines.push(line);
+    });
+    // Machine installed via `start --web-ui`: only the supervisor service
+    // exists on disk, and it is the process hosting profile codex-dev.
+    const supervisor = { ...mocks.adapter, isRunning: vi.fn(() => true) } as ServiceAdapter;
+    mocks.getServiceAdapter.mockImplementation((serviceId: string) =>
+      serviceId === 'supervisor'
+        ? supervisor
+        : { ...mocks.adapter, fileExists: vi.fn(() => false) },
+    );
+    mocks.readAndPrune.mockReturnValue([]);
+
+    await runServiceStop();
+
+    // Must act on the supervisor service, not silently no-op on a
+    // per-profile service that was never installed.
+    expect(supervisor.stopAndDisableAutostart).toHaveBeenCalled();
+    expect(lines.join('\n')).toContain('✓ 控制台及其托管的 bot 已停止运行');
+  });
+
+  it('turns off autostart when stopping a registered-but-not-running service', async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      lines.push(line);
+    });
+
+    // fileExists=true, isRunning=false — nothing to kill, but the login-time
+    // autostart is still armed and would bring the daemon back by itself.
+    await runServiceStop({ profile: 'codex-dev' });
+
+    expect(mocks.adapter.disableAutostart).toHaveBeenCalled();
+    expect(mocks.adapter.stopAndDisableAutostart).not.toHaveBeenCalled();
+    expect(lines).toContain('  已关闭开机自启。');
+  });
+
+  it('leaves an explicit --profile target alone even when a supervisor service exists', async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
+      lines.push(line);
+    });
+    const supervisor = { ...mocks.adapter, isRunning: vi.fn(() => true) } as ServiceAdapter;
+    const classic = { ...mocks.adapter, fileExists: vi.fn(() => false) } as ServiceAdapter;
+    mocks.getServiceAdapter.mockImplementation((serviceId: string) =>
+      serviceId === 'supervisor' ? supervisor : classic,
+    );
+
+    await runServiceStop({ profile: 'codex-dev' });
+
+    expect(supervisor.stopAndDisableAutostart).not.toHaveBeenCalled();
+    expect(classic.stopAndDisableAutostart).not.toHaveBeenCalled();
+    expect(lines).toContain('bot 当前没在后台运行。\n  通过 `start` 启动');
+  });
+
+  /** The page's own service plus the active bot's classic one, `classic` present or not. */
+  function pageAndClassic(classicExists: boolean) {
+    const page = { ...mocks.adapter, install: vi.fn(async () => {}), start: vi.fn(() => ({ ok: true, stderr: '' })) };
+    const classic = {
+      ...mocks.adapter,
+      fileExists: vi.fn(() => classicExists),
+      isRunning: vi.fn(() => classicExists),
+      install: vi.fn(async () => {}),
+      stopAndDisableAutostart: vi.fn(() => ({ ok: true, stderr: '' })),
+      deleteFile: vi.fn(async () => {}),
+    };
+    mocks.getServiceAdapter.mockImplementation((id: string) => (id === 'supervisor' ? page : classic));
+    mocks.readAndPrune.mockReturnValueOnce([]).mockReturnValue([
+      processEntry({ appId: 'cli_codex', profileName: 'codex-dev', agentKind: 'codex', botName: 'Codex Bot' }),
+    ]);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    return { page, classic };
+  }
+
+  it('moves the active bot off its own service before the web page takes it over', async () => {
+    const { page, classic } = pageAndClassic(true);
+
+    await runServiceStart({ webUi: true });
+
+    // Two services holding one Lark app would fight, and the old one respawns.
+    expect(classic.stopAndDisableAutostart).toHaveBeenCalled();
+    expect(classic.deleteFile).toHaveBeenCalled();
+    expect(classic.deleteFile.mock.invocationCallOrder[0]!).toBeLessThan(page.start.mock.invocationCallOrder[0]!);
+    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('supervisor', ['run', '--web-ui']);
+    expect(page.start).toHaveBeenCalled();
+  });
+
+  it('restarts the web page service on a plain start once it has taken over', async () => {
+    const { page, classic } = pageAndClassic(false);
+
+    await runServiceStart(); // what pasting the install command again runs
+
+    expect(page.start).toHaveBeenCalled();
+    expect(classic.install).not.toHaveBeenCalled();
   });
 
   it('allows cleanup of an explicitly named service after its profile was removed', async () => {
@@ -499,7 +606,7 @@ describe('profile-aware service commands', () => {
     await runServiceStatus({ profile: 'codex-dev' });
     await runServiceUnregister({ profile: 'codex-dev' });
 
-    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('codex-dev');
+    expect(mocks.getServiceAdapter).toHaveBeenCalledWith('codex-dev', undefined);
     expect(mocks.adapter.deleteFile).toHaveBeenCalled();
     expect(lines).toContain('✓ 已清除后台运行注册\n  (配置 / 日志 / 会话保留在 /tmp/lark-channel-home)');
   });
