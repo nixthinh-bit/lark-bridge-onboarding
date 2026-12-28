@@ -129,7 +129,7 @@ Mở một cửa sổ Terminal mới (trên Windows là Ubuntu), dán lệnh nà
 lark-channel-bridge ui
 ```
 
-Trình duyệt mở ra trang cài đặt bằng tiếng Việt. Nếu trang không tự mở, copy địa chỉ in trong cửa sổ và dán vào trình duyệt. Ở đó bạn bật, tắt bot, tạo thêm bot bằng mã QR, chọn ai được nhắn cho bot và đổi mức quyền mà không cần gõ lệnh.
+Trình duyệt mở ra trang cài đặt bằng tiếng Việt. Nếu trang không tự mở, copy địa chỉ in trong cửa sổ và dán vào trình duyệt. Ở đó bạn bật, tắt bot, tạo thêm bot bằng mã QR, chọn ai được nhắn cho bot và đổi ngôn ngữ mà không cần gõ lệnh.
 
 Trang này chỉ mở được trên chính máy đang chạy bot. Địa chỉ trang có kèm mã truy cập, đừng gửi cho ai.
 
@@ -216,7 +216,7 @@ Không cần đọc phần này để sử dụng.
 | `workspace` | Tự sửa file trong thư mục làm việc, các việc khác bị hạn chế |
 | `read-only` | Chỉ đọc và lên kế hoạch |
 
-Đổi mức quyền trong [trang cài đặt](#trang-cai-dat), hoặc trong `~/.lark-channel/config.json`, mục `permissions`. Cách sửa và tài liệu đầy đủ về lệnh, hồ sơ, phân quyền nằm ở [README tiếng Anh](./README.md#permission-modes).
+Đổi mức quyền trong `~/.lark-channel/config.json`, mục `permissions`. Cách sửa và tài liệu đầy đủ về lệnh, hồ sơ, phân quyền nằm ở [README tiếng Anh](./README.md#permission-modes).
 
 ### Báo lỗi
 

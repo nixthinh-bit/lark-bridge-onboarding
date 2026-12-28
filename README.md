@@ -129,7 +129,7 @@ Open a new Terminal window (Ubuntu on Windows), paste this and press `Enter`:
 lark-channel-bridge ui
 ```
 
-Your browser opens a settings page. If it doesn't, copy the address printed in the window into your browser. There you can turn bots on and off, create another bot with a QR code, choose who may message it, and change its access level, all without typing commands.
+Your browser opens a settings page. If it doesn't, copy the address printed in the window into your browser. There you can turn bots on and off, create another bot with a QR code, choose who may message it, and change its language, all without typing commands.
 
 The page only opens on the computer that runs the bot. Its address includes an access code, so don't share it.
 
