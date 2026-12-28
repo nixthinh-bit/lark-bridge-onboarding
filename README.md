@@ -110,9 +110,9 @@ Already signed in? This step is skipped.
 
 ### Step 4. Scan the QR code
 
-A QR code appears in the same window. Open **Lark on your phone**, scan it and approve. No phone nearby? Open the link printed under the code.
+First choose **Lark (international)** or **Feishu (China)** with the arrow keys and press `Enter`. A QR code then appears in the same window. Open **Lark on your phone**, scan it and approve. No phone nearby? Open the link printed under the code.
 
-Lark creates the bot for you. If you are asked to choose between Lark and Feishu, pick the one you use; Feishu is the version for China.
+Lark creates the bot for you.
 
 ### Step 5. Message the bot
 
@@ -133,11 +133,8 @@ On a Mac you can now close the window; the bot runs in the background and comes 
 **Usually never.** Only if your company blocks creating apps by QR code. Then:
 
 1. Ask your Lark admin for an app with a bot, and its **App ID** (starts with `cli_`) and **App Secret**. The app must be published, and its **Event Subscription** must use **long connection**, or the bot receives nothing.
-2. Open a new Terminal window, paste this with your own App ID, and press `Enter`:
-   ```bash
-   lark-channel-bridge start --app-id cli_xxx
-   ```
-3. Paste the App Secret when asked and press `Enter`. Nothing shows as you paste; that's normal. The App Secret is a password, so don't share it.
+2. Paste the install command from Step 2. At Step 4, choose **I already created an app in the developer console**.
+3. Paste the App ID, then the App Secret, pressing `Enter` after each. Nothing shows as you paste; that's normal. The App Secret is a password, so don't share it.
 
 ---
 
@@ -153,7 +150,7 @@ On a Mac you can now close the window; the bot runs in the background and comes 
 | The bot stops when the Mac sleeps | System Settings → Battery → Options → turn on *Prevent automatic sleeping on power adapter when the display is off*. Closing the lid still puts it to sleep |
 | The bot stops after closing Ubuntu on Windows | Keep one Ubuntu window open |
 | The QR code expired | Paste the install command again for a new one |
-| Lark won't scan the code | You may be using Feishu. Put `LARK_BRIDGE_TENANT=feishu ` in front of the install command |
+| Lark won't scan the code | You may have picked the wrong one. Press `Ctrl` + `C`, paste the install command again and choose the app you use |
 | Lark says you can't create an app | Ask your admin, or see [App ID](#app-id) |
 | Claude sign-in fails | Check that your Claude account is on a paid plan |
 | `command not found` for `lark-channel-bridge` | Open a new Terminal window |
@@ -190,7 +187,7 @@ This is a fork of **[zarazhangrui/lark-coding-agent-bridge](https://github.com/z
 | Environment variable | Effect |
 |----------------------|--------|
 | `LARK_CHANNEL_LANG=vi` or `en` | Language (default: your system's) |
-| `LARK_BRIDGE_TENANT=feishu` | Create the app on Feishu (China) |
+| `LARK_BRIDGE_TENANT=feishu` | Create the app on Feishu (China) without asking |
 | `LARK_BRIDGE_INSTALL_ONLY=1` | Install without signing in or connecting |
 | `LARK_BRIDGE_NPM_PREFIX=<dir>` | Install npm packages under this folder |
 

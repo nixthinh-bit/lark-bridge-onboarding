@@ -110,9 +110,9 @@ Trình duyệt tự mở ra. Đăng nhập, bấm đồng ý, rồi quay lại �
 
 ### Bước 4. Quét mã QR
 
-Mã QR hiện ngay trong cửa sổ đó. Mở **Lark trên điện thoại**, quét mã và bấm đồng ý. Không có điện thoại thì mở đường link in ngay dưới mã.
+Trước hết, dùng phím mũi tên chọn **Lark (bản quốc tế)** hoặc **Feishu (Trung Quốc)** rồi nhấn `Enter`. Mã QR hiện ngay trong cửa sổ đó. Mở **Lark trên điện thoại**, quét mã và bấm đồng ý. Không có điện thoại thì mở đường link in ngay dưới mã.
 
-Lark tự tạo bot cho bạn. Nếu được hỏi chọn Lark hay Feishu, chọn bên bạn đang dùng; Feishu là bản dành cho Trung Quốc.
+Lark tự tạo bot cho bạn.
 
 ### Bước 5. Nhắn tin cho bot
 
@@ -133,11 +133,8 @@ Trên Mac, bạn đóng cửa sổ được rồi: bot chạy nền và tự b�
 **Thường là không bao giờ.** Chỉ cần khi công ty chặn tạo app bằng mã QR. Khi đó:
 
 1. Nhờ admin Lark cấp một app có bot, kèm **App ID** (bắt đầu bằng `cli_`) và **App Secret**. App phải được publish, và mục **Event Subscription** phải chọn **long connection**, nếu không bot sẽ không nhận được tin nào.
-2. Mở một cửa sổ Terminal mới, dán lệnh này với App ID của bạn rồi nhấn `Enter`:
-   ```bash
-   lark-channel-bridge --lang vi start --app-id cli_xxx
-   ```
-3. Dán App Secret khi được hỏi rồi nhấn `Enter`. Lúc dán màn hình không hiện gì, đó là bình thường. App Secret là mật khẩu, đừng gửi cho ai.
+2. Dán lệnh cài ở Bước 2. Đến Bước 4, chọn **Tôi đã tự tạo ứng dụng trong trang lập trình viên rồi**.
+3. Dán App ID, rồi dán App Secret, mỗi lần nhấn `Enter`. Lúc dán màn hình không hiện gì, đó là bình thường. App Secret là mật khẩu, đừng gửi cho ai.
 
 ---
 
@@ -153,7 +150,7 @@ Trên Mac, bạn đóng cửa sổ được rồi: bot chạy nền và tự b�
 | Bot ngừng khi máy Mac ngủ | System Settings → Battery → Options → bật *Prevent automatic sleeping on power adapter when the display is off*. Gập nắp thì máy vẫn ngủ |
 | Bot ngừng sau khi đóng Ubuntu trên Windows | Để mở một cửa sổ Ubuntu |
 | Mã QR hết hạn | Dán lại lệnh cài để lấy mã mới |
-| Lark không quét được mã | Có thể bạn đang dùng Feishu. Thêm `LARK_BRIDGE_TENANT=feishu ` vào trước lệnh cài |
+| Lark không quét được mã | Có thể bạn chọn nhầm. Nhấn `Ctrl` + `C`, dán lại lệnh cài và chọn đúng bên bạn dùng |
 | Lark báo không được tạo app | Hỏi admin, hoặc xem [App ID](#app-id) |
 | Không đăng nhập được Claude | Kiểm tra tài khoản Claude có đang ở gói trả phí không |
 | `lark-channel-bridge` báo `command not found` | Mở một cửa sổ Terminal mới |
@@ -190,7 +187,7 @@ Không cần đọc phần này để sử dụng.
 | Biến môi trường | Tác dụng |
 |-----------------|----------|
 | `LARK_CHANNEL_LANG=vi` hoặc `en` | Ngôn ngữ (mặc định theo máy) |
-| `LARK_BRIDGE_TENANT=feishu` | Tạo app trên Feishu (Trung Quốc) |
+| `LARK_BRIDGE_TENANT=feishu` | Tạo app trên Feishu (Trung Quốc), không hỏi lại |
 | `LARK_BRIDGE_INSTALL_ONLY=1` | Chỉ cài, không đăng nhập hay kết nối |
 | `LARK_BRIDGE_NPM_PREFIX=<thư mục>` | Cài các gói npm vào thư mục này |
 

@@ -1,6 +1,6 @@
 {
   "name": "lark-bridge-onboarding",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "No-code onboarding fork of lark-channel-bridge: one-command install, bilingual (English / Tiếng Việt) wizard, defaults to Lark international",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
