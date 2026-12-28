@@ -90,25 +90,9 @@
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
     transition: transform 0.18s ease-out;
   }
-  .kv {
-    transform: perspective(1200px) rotateX(calc(3deg + var(--rx, 0deg))) rotateY(calc(-9deg + var(--ry, 0deg)));
-    box-shadow: 0 0 0 7px rgb(255 255 255 / 0.22), 0 40px 50px -26px rgb(0 10 80 / 0.75);
-  }
-  .float {
-    animation: float 4s ease-in-out infinite;
-  }
-}
-
-@keyframes float {
-  50% {
-    translate: 0 -8px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .float {
-    animation: none;
-  }
   .tilt {
     transform: none;
     transition: none;
